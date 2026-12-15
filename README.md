@@ -47,6 +47,20 @@ Both use the `cf` CLI (`cf auth login` once). Custom domains go in each
 `theme` · `history` · `clear` · `about` — plus ⌘K palette, ↑↓ history, Tab completion,
 Ctrl+C cancel, Ctrl+L clear.
 
+## Themes
+
+18 editor and IDE themes, 29 variants: Ashlar (default), VS Code, GitHub, JetBrains, Darcula,
+Xcode, One, Dracula, Monokai, Mariana, Solarized, Nord, Catppuccin, Gruvbox, Tokyo Night,
+Rosé Pine, Night Owl and Ayu. Pick one from the palette button (live preview with ↑↓, Esc
+reverts), the status line, ⌘K → Color theme, or the terminal: `theme`, `theme dracula`,
+`theme light|dark|system`.
+
+A theme is twelve source colours in `apps/web/src/lib/themes.ts`; `styles.css` derives
+AshlarUI's whole token set from them, so components, terminal ANSI colours and the
+inspector all follow. Families with a light and a dark variant follow the light/dark
+toggle; a single-variant theme hides it. The choice is applied by an inline script
+before first paint and stored in `localStorage` (`editor-theme`, `theme`).
+
 ## Next (phase 2)
 
 - D1/R2 datasets on the cron in `apps/api` (CAIDA AS orgs and relationships, PeeringDB, IEEE OUI, MaxMind ASN/Country)

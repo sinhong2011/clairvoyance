@@ -47,6 +47,8 @@ export type Command = {
   /** Arguments, e.g. "<ip|asn|domain>". A command with required arguments is inserted, not run, from the palette. */
   args?: string;
   aliases?: string[];
+  /** Tab completion for the argument being typed. */
+  complete?: (partial: string) => string[];
   run(args: string[], io: IO): void | Promise<void>;
 };
 
@@ -244,19 +246,30 @@ export function createTerminal(options: TerminalOptions) {
     setDraft(cursor === history.length ? stash : history[cursor]!);
   }
 
-  /** Tab: complete a command name; with several matches, list them. */
+  /** Tab: complete a command name, or the command's argument; with several matches, list them. */
   function complete() {
     const value = draft();
-    if (/\s/.test(value)) return;
-    const names = options.commands().flatMap((c) => [c.name, ...(c.aliases ?? [])]);
-    const matches = names.filter((n) => n.startsWith(value.toLowerCase()));
-    if (matches.length === 1) setDraft(`${matches[0]} `);
+    const space = value.search(/\s/);
+    let head = "";
+    let partial = value;
+    let candidates: string[];
+    if (space === -1) {
+      candidates = options.commands().flatMap((c) => [c.name, ...(c.aliases ?? [])]);
+    } else {
+      const command = find(value.slice(0, space));
+      if (!command?.complete) return;
+      head = value.slice(0, value.lastIndexOf(" ") + 1);
+      partial = value.slice(head.length);
+      candidates = command.complete(partial);
+    }
+    const matches = [...new Set(candidates)].filter((n) => n.toLowerCase().startsWith(partial.toLowerCase()));
+    if (matches.length === 1) setDraft(`${head}${matches[0]} `);
     else if (matches.length > 1) {
       echo(value);
       makeIO(new AbortController().signal).print(matches.join("   "), "dim");
       let prefix = matches[0]!;
-      for (const m of matches) while (!m.startsWith(prefix)) prefix = prefix.slice(0, -1);
-      setDraft(prefix);
+      for (const m of matches) while (!m.toLowerCase().startsWith(prefix.toLowerCase())) prefix = prefix.slice(0, -1);
+      setDraft(head + (prefix.length > partial.length ? prefix : partial));
     }
   }
 

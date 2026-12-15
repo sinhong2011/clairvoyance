@@ -3,11 +3,13 @@
 
 import type { Connection, WhoisResult } from "@clairvoyance/core";
 import { parseLookupTarget } from "@clairvoyance/core";
-import type { Accessor } from "solid-js";
+import { For, type Accessor } from "solid-js";
+import type { Appearance } from "./appearance";
 import { analyze } from "./findings";
 import { countryName, flag } from "./format";
 import { describeError, probeV4, probeV6, readBrowser, type BrowserInfo, type ProbeState } from "./probe";
 import type { Command, IO } from "./terminal";
+import { FAMILIES, swatch, type Family } from "./themes";
 
 export type Session = {
   connection: Accessor<Connection | null>;
@@ -18,6 +20,8 @@ export type Session = {
   browser: Accessor<BrowserInfo | null>;
   setBrowser: (b: BrowserInfo) => void;
   setTheme: (mode: "light" | "dark" | "system") => void;
+  appearance: Appearance;
+  openThemePicker: () => void;
   clear: () => void;
   history: () => string[];
 };
@@ -152,6 +156,69 @@ async function probe(session: Session, io: IO) {
   }
 }
 
+/** What you type for a family: its id ("tokyo-night"). */
+const themeSlug = (f: Family) => f.id;
+
+function findTheme(query: string): Family | undefined {
+  const q = query.toLowerCase().replace(/[\s_]+/g, "-");
+  const norm = (s: string) => s.toLowerCase().replace(/[\s_]+/g, "-").replace(/é/g, "e");
+  return (
+    FAMILIES.find((f) => f.id === q || norm(f.name) === norm(q)) ??
+    FAMILIES.find((f) => f.variants.some((v) => v.id === q || norm(v.name) === norm(q))) ??
+    FAMILIES.find((f) => f.id.startsWith(q))
+  );
+}
+
+function runTheme(session: Session, args: string[], io: IO) {
+  const arg = args.join(" ").trim();
+  if (arg === "light" || arg === "dark" || arg === "system") {
+    session.setTheme(arg);
+    const f = session.appearance.current();
+    const note = f.variants.length === 1 ? `  (${f.name} has only a ${f.variants[0]!.dark ? "dark" : "light"} variant)` : "";
+    io.print(`mode: ${arg}${note}`, "ok");
+    return;
+  }
+  if (arg === "pick") {
+    session.openThemePicker();
+    return;
+  }
+  if (arg) {
+    const family = findTheme(arg);
+    if (!family) {
+      io.print(`theme: no theme called "${arg}". Run theme to list them.`, "err");
+      return;
+    }
+    session.appearance.setFamily(family.id);
+    io.print(`theme: ${family.name}`, "ok");
+    return;
+  }
+  const current = session.appearance.chosen();
+  const width = Math.max(...FAMILIES.map((f) => f.id.length)) + 2;
+  io.node(() => (
+    <div class="term-line">
+      <For each={FAMILIES}>
+        {(f) => {
+          const dots = swatch(f);
+          return (
+            <div class="flex items-center gap-2 whitespace-pre">
+              <span class={f.id === current ? "tone-ok" : "tone-dim"}>{f.id === current ? "●" : " "}</span>
+              <span class={f.id === current ? "text-foreground" : undefined}>{f.id.padEnd(width)}</span>
+              <span class="inline-flex w-[7.5rem] shrink-0 gap-px" aria-hidden="true">
+                <For each={dots}>{(c) => <span class="h-3 w-3.5" style={{ background: c }} />}</For>
+              </span>
+              <span class="truncate tone-dim">
+                {f.name} · {f.variants.length === 0 ? "light/dark" : f.variants.map((v) => (v.dark ? "dark" : "light")).join("/")}
+              </span>
+            </div>
+          );
+        }}
+      </For>
+    </div>
+  ));
+  io.blank();
+  io.print("theme <name> to switch · theme pick for a live preview · theme light|dark|system for the mode", "dim");
+}
+
 export function createCommands(session: Session): Command[] {
   const commands: Command[] = [
     {
@@ -220,17 +287,10 @@ export function createCommands(session: Session): Command[] {
     },
     {
       name: "theme",
-      args: "[light|dark|system]",
-      summary: "switch the colour theme",
-      run: (args, io) => {
-        const mode = args[0];
-        if (mode !== "light" && mode !== "dark" && mode !== "system") {
-          io.print("usage: theme light | dark | system", "dim");
-          return;
-        }
-        session.setTheme(mode);
-        io.print(`theme: ${mode}`, "ok");
-      },
+      args: "[name|light|dark|system]",
+      summary: "editor colour themes: list, pick one, or set light/dark",
+      complete: () => [...FAMILIES.map(themeSlug), "light", "dark", "system", "pick"],
+      run: (args, io) => runTheme(session, args, io),
     },
     {
       name: "history",

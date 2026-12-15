@@ -10,15 +10,17 @@ import {
 import { Kbd } from "@ashlar-ui/ui/components/kbd";
 import { ThemeToggle, useTheme } from "@ashlar-ui/ui/components/theme-toggle";
 import { WindowFrame, WindowFrameActions, WindowFrameBar, WindowFrameBody, WindowFrameTitle } from "@ashlar-ui/ui/components/window-frame";
-import { SearchIcon, TerminalIcon } from "@ashlar-ui/ui/icons";
+import { PaletteIcon, SearchIcon, TerminalIcon } from "@ashlar-ui/ui/icons";
 import type { Connection } from "@clairvoyance/core";
-import { createSignal, For, onSettled } from "solid-js";
+import { createSignal, For, onSettled, Show } from "solid-js";
+import { createAppearance } from "../lib/appearance";
 import { createCommands } from "../lib/commands";
 import type { BrowserInfo, ProbeState } from "../lib/probe";
 import { createTerminal, type PromptParts } from "../lib/terminal";
 import { Inspector } from "./Inspector";
 import { StatusBar } from "./StatusBar";
 import { TerminalPane } from "./TerminalPane";
+import { ThemePicker } from "./ThemePicker";
 
 /**
  * The page: a design-tool canvas holding one terminal window, with an
@@ -29,7 +31,14 @@ export function Workbench(props: { connection: Connection | null }) {
   const [v6, setV6] = createSignal<ProbeState>({ status: "idle" });
   const [browser, setBrowser] = createSignal<BrowserInfo | null>(null);
   const [paletteOpen, setPaletteOpen] = createSignal(false);
+  const [themesOpen, setThemesOpen] = createSignal(false);
   const theme = useTheme();
+  const appearance = createAppearance();
+  const openThemePicker = () => {
+    setPaletteOpen(false);
+    // Let the command palette close first, so focus returns to the right place.
+    requestAnimationFrame(() => setThemesOpen(true));
+  };
   let input: HTMLInputElement | undefined;
 
   const prompt = (): PromptParts => ({
@@ -47,6 +56,8 @@ export function Workbench(props: { connection: Connection | null }) {
     browser,
     setBrowser,
     setTheme: (mode) => theme.setTheme(mode),
+    appearance,
+    openThemePicker,
     clear: () => terminal.clear(),
     history: () => terminal.history(),
   });
@@ -125,7 +136,19 @@ export function Workbench(props: { connection: Connection | null }) {
             <span class="hidden sm:inline">Run a command…</span>
             <Kbd keys={["mod", "K"]} size="sm" class="ms-auto hidden sm:inline-flex" />
           </button>
-          <ThemeToggle variant="ghost" />
+          <button
+            type="button"
+            onClick={openThemePicker}
+            aria-label={`Color theme: ${appearance.current().name}`}
+            class="flex h-7 items-center gap-1.5 rounded-lg px-2 text-ui-sm text-muted-foreground transition-colors duration-instant hover:bg-secondary hover:text-foreground focus-key:focus-border"
+          >
+            <PaletteIcon size={15} />
+            <span class="hidden md:inline">{appearance.current().name}</span>
+          </button>
+          {/* A theme with a single variant decides light or dark itself. */}
+          <Show when={appearance.current().variants.length !== 1}>
+            <ThemeToggle variant="ghost" />
+          </Show>
         </div>
       </header>
 
@@ -150,7 +173,14 @@ export function Workbench(props: { connection: Connection | null }) {
                 class="max-h-[45%] border-t border-border-subtle md:max-h-none md:w-80 md:border-t-0 md:border-s lg:w-88"
               />
             </div>
-            <StatusBar connection={props.connection} v4={v4()} v6={v6()} busy={terminal.busy()} />
+            <StatusBar
+              connection={props.connection}
+              v4={v4()}
+              v6={v6()}
+              busy={terminal.busy()}
+              themeName={appearance.current().name}
+              onThemeClick={openThemePicker}
+            />
           </WindowFrameBody>
         </WindowFrame>
         <p class="mx-auto mt-3 max-w-7xl px-1 text-center text-ui-xs text-muted-foreground">
@@ -162,6 +192,13 @@ export function Workbench(props: { connection: Connection | null }) {
         <CommandInput placeholder="Type a command…" />
         <CommandList>
           <CommandEmpty>No command matches.</CommandEmpty>
+          <CommandGroup heading="Appearance">
+            <CommandItem value="color theme" keywords={["theme", "colour", "dark", "light", "editor"]} onSelect={openThemePicker}>
+              <PaletteIcon />
+              <span>Color theme…</span>
+              <span class="truncate text-muted-foreground">{appearance.current().name}</span>
+            </CommandItem>
+          </CommandGroup>
           <CommandGroup heading="Commands">
             <For each={commands}>
               {(cmd) => (
@@ -176,6 +213,15 @@ export function Workbench(props: { connection: Connection | null }) {
           </CommandGroup>
         </CommandList>
       </CommandDialog>
+
+      <ThemePicker
+        open={themesOpen()}
+        onOpenChange={(open) => {
+          setThemesOpen(open);
+          if (!open) requestAnimationFrame(focusInput);
+        }}
+        appearance={appearance}
+      />
     </div>
   );
 }

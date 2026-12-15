@@ -16,6 +16,98 @@
   --term-dim: var(--muted-foreground);
 }
 
+/*
+ * Editor themes (src/lib/themes.ts). A theme sets twelve source colours (--t-*)
+ * on <html data-theme>; this rule derives AshlarUI's whole token set from them.
+ * html[data-theme] outranks the theme's :root and .dark tokens.
+ */
+html[data-theme] {
+  --background: var(--t-bg);
+  --card: var(--t-bg);
+  --popover: color-mix(in oklab, var(--t-bg) 94%, var(--t-fg));
+  --code: var(--t-panel);
+  --shell: var(--t-panel);
+  --shell-border: color-mix(in oklab, var(--t-fg) 7%, transparent);
+  --surface-sunken: color-mix(in oklab, var(--t-fg) 5%, transparent);
+  --surface-standout: var(--t-fg);
+  --standout-foreground: var(--t-bg);
+
+  --foreground: var(--t-fg);
+  --card-foreground: var(--t-fg);
+  --popover-foreground: var(--t-fg);
+  --secondary-foreground: var(--t-fg);
+  --accent-foreground: var(--t-fg);
+  --tag-default-text: var(--t-fg);
+  --muted-foreground: var(--t-muted);
+  --fg-tertiary: color-mix(in oklab, var(--t-fg) 50%, transparent);
+  --fg-disabled: color-mix(in oklab, var(--t-fg) 32%, transparent);
+
+  --fill-hover: color-mix(in oklab, var(--t-fg) 7%, transparent);
+  --fill-active: color-mix(in oklab, var(--t-fg) 11%, transparent);
+  --fill-strong: color-mix(in oklab, var(--t-fg) 17%, transparent);
+  --secondary: var(--fill-hover);
+  --muted: var(--fill-hover);
+  --accent: var(--fill-active);
+  --border: color-mix(in oklab, var(--t-fg) 11%, transparent);
+  --border-subtle: color-mix(in oklab, var(--t-fg) 7%, transparent);
+  --border-strong: color-mix(in oklab, var(--t-fg) 18%, transparent);
+  --border-control: color-mix(in oklab, var(--t-fg) 36%, transparent);
+  --input: color-mix(in oklab, var(--t-fg) 10%, transparent);
+  --scrollbar: color-mix(in oklab, var(--t-fg) 18%, transparent);
+  --scrollbar-hover: color-mix(in oklab, var(--t-fg) 30%, transparent);
+
+  --primary: var(--t-accent);
+  --primary-hover: color-mix(in oklab, var(--t-accent) 88%, var(--t-fg));
+  --primary-active: color-mix(in oklab, var(--t-accent) 78%, var(--t-fg));
+  --primary-foreground: var(--t-on-accent);
+  --primary-subtle: color-mix(in oklab, var(--t-accent) 12%, transparent);
+  --primary-subtle-hover: color-mix(in oklab, var(--t-accent) 18%, transparent);
+  --primary-border: color-mix(in oklab, var(--t-accent) 36%, transparent);
+  --primary-text: var(--t-accent);
+  --ring: var(--t-accent);
+  --selection: var(--t-selection);
+  --focus-border: var(--t-accent);
+
+  --success: var(--t-green);
+  --success-hover: color-mix(in oklab, var(--t-green) 88%, var(--t-fg));
+  --success-foreground: var(--t-bg);
+  --success-subtle: color-mix(in oklab, var(--t-green) 16%, transparent);
+  --success-border: color-mix(in oklab, var(--t-green) 40%, transparent);
+  --success-text: var(--t-green);
+  --warning: var(--t-yellow);
+  --warning-hover: color-mix(in oklab, var(--t-yellow) 88%, var(--t-fg));
+  --warning-foreground: var(--t-bg);
+  --warning-subtle: color-mix(in oklab, var(--t-yellow) 16%, transparent);
+  --warning-border: color-mix(in oklab, var(--t-yellow) 40%, transparent);
+  --warning-text: var(--t-yellow);
+  --destructive: var(--t-red);
+  --destructive-hover: color-mix(in oklab, var(--t-red) 88%, var(--t-fg));
+  --destructive-foreground: var(--t-bg);
+  --destructive-subtle: color-mix(in oklab, var(--t-red) 16%, transparent);
+  --destructive-border: color-mix(in oklab, var(--t-red) 40%, transparent);
+  --destructive-text: var(--t-red);
+  --info: var(--t-blue);
+  --info-hover: color-mix(in oklab, var(--t-blue) 88%, var(--t-fg));
+  --info-foreground: var(--t-bg);
+  --info-subtle: color-mix(in oklab, var(--t-blue) 16%, transparent);
+  --info-border: color-mix(in oklab, var(--t-blue) 40%, transparent);
+  --info-text: var(--t-blue);
+
+  --chart-1: var(--t-blue);
+  --chart-2: var(--t-green);
+  --chart-3: var(--t-yellow);
+  --chart-4: var(--t-magenta);
+  --chart-5: var(--t-red);
+  --chart-6: var(--t-cyan);
+  --chart-7: color-mix(in oklab, var(--t-red) 50%, var(--t-yellow));
+  --chart-8: var(--t-muted);
+
+  /* The terminal speaks the theme's own ANSI colours. */
+  --term-prompt: var(--t-green);
+  --term-info: var(--t-blue);
+  --term-accent: var(--t-magenta);
+}
+
 html,
 body {
   height: 100%;
@@ -59,6 +151,7 @@ body {
 .tone-info { color: var(--term-info); }
 .tone-dim { color: var(--term-dim); }
 .tone-prompt { color: var(--term-prompt); }
+.tone-accent { color: var(--term-accent, var(--info-text)); }
 
 /* A line that has just been printed rises into place. */
 @keyframes term-line-in {

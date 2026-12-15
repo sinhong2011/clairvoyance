@@ -24,7 +24,14 @@ function Dot(props: { state: ProbeState; label: string }) {
 }
 
 /** A tmux-style line along the bottom of the window. */
-export function StatusBar(props: { connection: Connection | null; v4: ProbeState; v6: ProbeState; busy: boolean }) {
+export function StatusBar(props: {
+  connection: Connection | null;
+  v4: ProbeState;
+  v6: ProbeState;
+  busy: boolean;
+  themeName: string;
+  onThemeClick: () => void;
+}) {
   // The clock only exists in the browser, so the server render and hydration agree.
   const [now, setNow] = createSignal<string | null>(null);
   onSettled(() => {
@@ -46,7 +53,15 @@ export function StatusBar(props: { connection: Connection | null; v4: ProbeState
         {edge()?.httpProtocol ? <span>{edge()!.httpProtocol}</span> : null}
         {edge()?.tcpRtt != null ? <span>rtt {edge()!.tcpRtt}ms</span> : null}
       </span>
-      <span class="ms-auto tabular-nums sm:ms-0">{now() ?? "--:--:--"}</span>
+      <button
+        type="button"
+        onClick={() => props.onThemeClick()}
+        class="ms-auto rounded-sm px-1 transition-colors duration-instant hover:bg-fill-hover hover:text-foreground focus-key:focus-border sm:ms-0"
+        aria-label={`Color theme: ${props.themeName}. Change`}
+      >
+        {props.themeName}
+      </button>
+      <span class="tabular-nums">{now() ?? "--:--:--"}</span>
     </div>
   );
 }
