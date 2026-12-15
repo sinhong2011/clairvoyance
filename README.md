@@ -54,7 +54,7 @@ Both use the `cf` CLI (`cf auth login` once). Custom domains go in each
 
 `help [command]` · `tour` · `whoami` · `probe` · `whois <ip|asn|domain>` · `check <url>` · `ping [n]` · `tls` ·
 `headers` · `share [1d|7d|30d]` · `unshare [id]` · `country` · `curl` · `copy` · `theme` ·
-`lang [code]` · `history` · `clear` · `about` — plus ⌘K palette, ↑↓ history, Tab completion, Ctrl+C cancel,
+`lang [code]` · `privacy` · `webrtc` · `dns` · `fingerprint` · `font` · `history` · `clear` · `about` — plus ⌘K palette, ↑↓ history, Tab completion, Ctrl+C cancel,
 Ctrl+L clear.
 
 `tour` runs the main commands one at a time with a short explanation of each result (Enter
@@ -62,7 +62,7 @@ for the next step, Esc to stop). `help <command>` explains a command with exampl
 live in each catalog's `detail` and `tour`.
 
 There is no page header: the window's title bar holds the name, the command palette and
-the light/dark toggle, and the status line holds language and theme.
+the light/dark toggle, and the status line holds font, language and theme.
 
 What the Cloudflare-specific ones read:
 
@@ -112,6 +112,52 @@ AshlarUI's whole token set from them, so components, terminal ANSI colours and t
 inspector all follow. Families with a light and a dark variant follow the light/dark
 toggle; a single-variant theme hides it. The choice is applied by an inline script
 before first paint and stored in `localStorage` (`editor-theme`, `theme`).
+
+## Privacy tests
+
+All three run in the browser; `privacy` runs them together, the inspector's Privacy section
+shows the results, and its Run button starts one that has not run. All their words are in the five catalogs (`privacy`, `font`, `seo`, `mobile`).
+
+- `webrtc`: opens a throwaway peer connection and reads its ICE candidates (STUN at
+  stun.cloudflare.com and stun.l.google.com). A public address that none of the page's own
+  requests left from is a VPN leak; a LAN address not hidden behind an mDNS name is reported
+  too. It also runs with `probe` on page load.
+- `dns`: looks up random hostnames under surfsharkdns.com and ipleak.net (both allow
+  cross-origin reads) and lists the resolvers their DNS servers saw, compared with your IP's
+  country and network. A Worker cannot run an authoritative DNS server, hence the third
+  parties; because of them, this test only runs when asked for.
+- `fingerprint`: canvas, WebGL, audio, fonts, screen and hardware readings, hashed into one id
+  in the browser and never sent. It notices canvas noise (fingerprinting protection).
+
+## Fonts
+
+Maple Mono is the default terminal font. `font` lists the built-in fonts (Maple Mono, Geist
+Mono, JetBrains Mono, Fira Code, Cascadia Code, Monaspace Neon, Iosevka, Victor Mono, Commit
+Mono, IBM Plex Mono, Source Code Pro, Martian Mono, system mono); `font jetbrains`,
+`font "Berkeley Mono"` (any font installed on the machine), `font size 14`,
+`font ligatures on`, `font pick` (live preview) and `font reset`. The font is self-hosted
+through Fontsource; only Maple Mono and Geist ship in the main stylesheet, the others'
+`@font-face` rules load the first time someone picks or lists fonts. The choice is stored
+in `localStorage` (`term-font`) and applied before first paint.
+
+## SEO
+
+The home page renders a descriptive title, description, canonical URL, Open Graph and Twitter
+cards (`public/og.png`) and WebApplication JSON-LD on the server, in the request's language (`seo.*` in the catalogs). Once it is mounted, the tab
+title switches to the visitor's IP, except for crawlers. `/robots.txt`, `/sitemap.xml` and
+`/llms.txt` are endpoints. Set `VITE_SITE_ORIGIN` at build time to pin canonical URLs to one
+domain; without it they use the request's origin.
+
+## Mobile
+
+Below `md` the terminal and the inspector are tabs that each fill the window, and on touch
+screens a key bar sits above the keyboard: Tab, ↑, ↓, ^C, clear, and quick commands
+(`whoami`, `probe`, `privacy`, `dns`, `fingerprint`, `check`, `ping`, `tls`, `help`). Its
+buttons never take focus from the input, so the keyboard stays up. The window follows
+`visualViewport` (iOS keeps the layout viewport when the keyboard opens) and the viewport
+asks Android to resize for the keyboard; safe-area insets keep it clear of the notch and the
+home indicator. The command line is 16px on touch screens so iOS does not zoom into it, and
+nothing takes focus on load, so the keyboard does not cover the first results.
 
 ## Next (phase 2)
 

@@ -1,7 +1,7 @@
-import { Title } from "@solidjs/meta";
 import { defineFileRoute } from "@solidjs/router/fs";
 import { ssr } from "ashlarjs";
 import { createMemo } from "solid-js";
+import { HomeSeo } from "../components/Seo";
 import { Workbench } from "../components/Workbench";
 import { getConnection } from "../lib/connection";
 
@@ -15,7 +15,7 @@ export default function Home() {
   const connection = createMemo(() => getConnection());
   return (
     <>
-      <Title>{connection()?.ip ? `${connection()!.ip} · clairvoyance` : "clairvoyance"}</Title>
+      <HomeSeo ip={connection()?.ip ?? null} />
       <Workbench connection={connection() ?? null} />
     </>
   );

@@ -98,3 +98,10 @@ export function readBrowser(): BrowserInfo {
     cookies: nav.cookieEnabled,
   };
 }
+
+/** The state of a check that runs in the browser. */
+export type Check<T> =
+  | { status: "idle" }
+  | { status: "running" }
+  | { status: "ok"; value: T }
+  | { status: "fail"; error: string };

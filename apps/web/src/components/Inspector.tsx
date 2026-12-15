@@ -4,10 +4,20 @@ import { cn } from "@ashlar-ui/ui/lib/utils";
 import { hasProxyEvidence, type Connection } from "@clairvoyance/core";
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { countryName, flag, formatBps } from "../lib/format";
-import { errorText, locale, t } from "../lib/i18n";
-import type { BrowserInfo, ProbeState } from "../lib/probe";
+import type { DnsLeakResult } from "../lib/dnsleak";
+import { formatId, shortGpu, type Fingerprint } from "../lib/fingerprint";
+import { errorText, locale, t, type Messages } from "../lib/i18n";
+import type { BrowserInfo, Check, ProbeState } from "../lib/probe";
+import { summarizeWebRTC, type WebRTCResult } from "../lib/webrtc";
 
-type Row = { label: string; value: string | null; hint?: string; tone?: "ok" | "warn" | "err" | "dim" };
+type Row = {
+  label: string;
+  value: string | null;
+  hint?: string;
+  tone?: "ok" | "warn" | "err" | "dim";
+  /** Shown beside an empty value: a command the row can run. */
+  action?: { label: string; command: string };
+};
 
 /*
  * The right-hand panel, laid out like a design tool's properties panel:
@@ -19,6 +29,11 @@ export function Inspector(props: {
   v6: ProbeState;
   /** Partial for a shared report, which keeps only some browser fields. */
   browser: Partial<BrowserInfo> | null;
+  /** The privacy checks; a shared report has none and leaves the section out. */
+  webrtc?: Check<WebRTCResult>;
+  dns?: Check<DnsLeakResult>;
+  fingerprint?: Check<Fingerprint>;
+  onRun?: (command: string) => void;
   class?: string;
 }) {
   const [view, setView] = createSignal<"fields" | "json">("fields");
@@ -33,6 +48,59 @@ export function Inspector(props: {
   onSettled(() => {
     setMounted(true);
   });
+
+  const privacyRows = (m: Messages): Row[] => {
+    const i = m.inspector;
+    const pending = (label: string, check: Check<unknown>, command: string, idle = i.notRun): Row => {
+      if (check.status === "running") return { label, value: null, hint: i.testing, tone: "dim" };
+      if (check.status === "fail") return { label, value: null, hint: errorText(check.error, m), tone: "dim", action: { label: i.retry, command } };
+      return { label, value: null, hint: idle, tone: "dim", action: { label: i.run, command } };
+    };
+    const known = [props.connection?.ip, props.v4.status === "ok" ? props.v4.trace.ip : null, props.v6.status === "ok" ? props.v6.trace.ip : null].filter(
+      (ip): ip is string => !!ip,
+    );
+    const rows: Row[] = [];
+    const rtc = props.webrtc ?? { status: "idle" };
+    if (rtc.status === "ok") {
+      const r = rtc.value;
+      const s = summarizeWebRTC(r, known);
+      rows.push(
+        !r.supported
+          ? { label: i.webrtc, value: i.disabled, hint: i.nothingToLeak, tone: "ok" }
+          : s.leaked.length
+            ? { label: i.webrtc, value: s.leaked.join(", "), hint: i.leaks, tone: "warn" }
+            : { label: i.webrtc, value: i.noLeak, hint: s.publicSeen.join(", ") || i.candidates(r.candidates.length), tone: "ok" },
+      );
+      if (r.supported) {
+        rows.push(
+          s.lan.length
+            ? { label: i.localIp, value: s.lan.join(", "), hint: i.readable, tone: "warn" }
+            : { label: i.localIp, value: s.mdns ? i.hidden : i.notExposed, hint: s.mdns ? i.mdnsNames : undefined, tone: "ok" },
+        );
+      }
+    } else rows.push(pending(i.webrtc, rtc, "webrtc"));
+
+    const dns = props.dns ?? { status: "idle" };
+    if (dns.status === "ok") {
+      const rs = dns.value.resolvers;
+      const countries = [...new Set(rs.map((r) => r.country).filter((c): c is string => !!c))];
+      const home = props.connection?.location.country;
+      rows.push({
+        label: i.dns,
+        value: `${i.resolvers(rs.length)} ${countries.map((c) => flag(c)).join(" ")}`.trim(),
+        hint: [...new Set(rs.map((r) => r.isp).filter(Boolean))].slice(0, 2).join(" · ") || rs.map((r) => r.ip).slice(0, 2).join(", "),
+        tone: home && countries.some((c) => c !== home) ? "warn" : "ok",
+      });
+    } else rows.push(pending(i.dns, dns, "dns", i.thirdParty));
+
+    const fp = props.fingerprint ?? { status: "idle" };
+    if (fp.status === "ok") {
+      rows.push({ label: i.browserId, value: formatId(fp.value.id), hint: fp.value.canvasNoise ? i.canvasNoise : i.signals(fp.value.parts.length) });
+      if (fp.value.gpu) rows.push({ label: i.gpu, value: shortGpu(fp.value.gpu), hint: i.viaWebgl });
+      rows.push({ label: i.fonts, value: i.fontsFound(fp.value.fonts.length, fp.value.fontsTested) });
+    } else rows.push(pending(i.browserId, fp, "fingerprint"));
+    return rows;
+  };
 
   const sections = (): Array<{ title: string; rows: Row[] }> => {
     const m = t();
@@ -54,6 +122,7 @@ export function Inspector(props: {
           probeRow("IPv6", props.v6),
         ],
       },
+      ...(props.onRun ? [{ title: i.privacy, rows: privacyRows(m) }] : []),
       {
         title: i.location,
         rows: [
@@ -129,6 +198,7 @@ export function Inspector(props: {
         connection: props.connection,
         probes: { ipv4: props.v4, ipv6: props.v6 },
         browser: props.browser,
+        ...(props.onRun ? { privacy: { webrtc: props.webrtc, dns: props.dns, fingerprint: props.fingerprint } } : {}),
       },
       null,
       2,
@@ -156,7 +226,7 @@ export function Inspector(props: {
               <section class="border-b border-border-subtle px-3 pt-2.5 pb-2 last:border-b-0">
                 <h2 class="mb-1 text-ui-2xs font-semibold tracking-wider text-muted-foreground uppercase">{section.title}</h2>
                 <dl>
-                  <For each={section.rows}>{(row) => <InspectorRow row={row} />}</For>
+                  <For each={section.rows}>{(row) => <InspectorRow row={row} onRun={props.onRun} />}</For>
                 </dl>
               </section>
             )}
@@ -167,7 +237,7 @@ export function Inspector(props: {
   );
 }
 
-function InspectorRow(props: { row: Row }) {
+function InspectorRow(props: { row: Row; onRun?: (command: string) => void }) {
   const [copied, setCopied] = createSignal(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const copy = async () => {
@@ -189,7 +259,23 @@ function InspectorRow(props: { row: Row }) {
       <dd class="min-w-0">
         <Show
           when={props.row.value}
-          fallback={<span class="block px-1.5 py-0.5 font-mono text-ui-xs text-fg-tertiary">{props.row.hint ?? "—"}</span>}
+          fallback={
+            <span class="flex items-center gap-2 px-1.5 py-0.5">
+              <span class="min-w-0 flex-1 truncate font-mono text-ui-xs text-fg-tertiary">{props.row.hint ?? "—"}</span>
+              <Show when={props.onRun && props.row.action}>
+                {(action) => (
+                  <button
+                    type="button"
+                    onClick={() => props.onRun?.(action().command)}
+                    class="shrink-0 rounded-inner px-1.5 font-mono text-ui-2xs text-primary-text transition-colors duration-instant hover:bg-primary-subtle focus-key:focus-border pointer-coarse:py-1.5 pointer-coarse:text-ui-xs"
+                    aria-label={`${action().label}: ${action().command}`}
+                  >
+                    {action().label} ›
+                  </button>
+                )}
+              </Show>
+            </span>
+          }
         >
           {(value) => (
             <button
@@ -206,7 +292,7 @@ function InspectorRow(props: { row: Row }) {
                   <span class="block truncate font-mono text-ui-2xs text-muted-foreground">{props.row.hint}</span>
                 </Show>
               </span>
-              <span class="mt-0.5 shrink-0 text-muted-foreground opacity-0 transition-opacity duration-instant group-hover/value:opacity-100 group-focus-visible/value:opacity-100">
+              <span class="mt-0.5 shrink-0 text-muted-foreground opacity-0 transition-opacity duration-instant group-hover/value:opacity-100 group-focus-visible/value:opacity-100 pointer-coarse:opacity-60">
                 {copied() ? <CheckIcon size={12} class="text-success-text" /> : <CopyIcon size={12} />}
               </span>
             </button>

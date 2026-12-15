@@ -7,14 +7,19 @@ import { parseLookupTarget } from "@clairvoyance/core";
 import { For, type Accessor } from "solid-js";
 import type { Appearance } from "./appearance";
 import { runCheck, printHeaders, printTls, runPing, runShare, runUnshare, sharedReportIds } from "./edge-commands";
-import { analyze, mark } from "./findings";
+import { assessDns, dnsLeakTest, publicResolverName, type DnsLeakResult } from "./dnsleak";
+import { analyze, mark, type Finding } from "./findings";
+import { assessFingerprint, collectFingerprint, formatId, type Fingerprint } from "./fingerprint";
+import type { FontStore } from "./font-settings";
+import { cleanFamily, describeSettings, findFont, FONTS, isFontInstalled, loadFontFaces, MAX_SIZE, MIN_SIZE } from "./fonts";
 import { countryName, flag, formatBps } from "./format";
 import { errorText, LOCALE_NAMES, LOCALES, locale, setLocale, t, tNow, toLocale, type Messages } from "./i18n";
 import type { Detail } from "./i18n/en";
 import { rich } from "./i18n/rich";
-import { describeError, probeV4, probeV6, readBrowser, type BrowserInfo, type ProbeState } from "./probe";
-import type { Command, IO } from "./terminal";
+import { describeError, probeV4, probeV6, readBrowser, type BrowserInfo, type Check, type ProbeState } from "./probe";
+import type { Command, IO, Task, Tone } from "./terminal";
 import { FAMILIES, swatch, type Family } from "./themes";
+import { assessWebRTC, gatherCandidates, summarizeWebRTC, type IceCandidate, type WebRTCResult } from "./webrtc";
 
 export type Session = {
   connection: Accessor<Connection | null>;
@@ -24,6 +29,14 @@ export type Session = {
   setV6: (s: ProbeState) => void;
   browser: Accessor<BrowserInfo | null>;
   setBrowser: (b: BrowserInfo) => void;
+  webrtc: Accessor<Check<WebRTCResult>>;
+  setWebrtc: (s: Check<WebRTCResult>) => void;
+  dns: Accessor<Check<DnsLeakResult>>;
+  setDns: (s: Check<DnsLeakResult>) => void;
+  fingerprint: Accessor<Check<Fingerprint>>;
+  setFingerprint: (s: Check<Fingerprint>) => void;
+  fonts: FontStore;
+  openFontPicker: () => void;
   setTheme: (mode: "light" | "dark" | "system") => void;
   appearance: Appearance;
   openThemePicker: () => void;
@@ -108,6 +121,11 @@ async function probe(session: Session, io: IO) {
       {m.probe.browser} <span class="tone-dim">{m.probe.browserWhat}</span>
     </>
   ));
+  const rtcTask = io.task((m) => (
+    <>
+      webrtc <span class="tone-dim">{m.privacy.webrtcWhat}</span>
+    </>
+  ));
 
   session.setV4({ status: "running" });
   session.setV6({ status: "running" });
@@ -146,20 +164,29 @@ async function probe(session: Session, io: IO) {
   session.setBrowser(browser);
   browserTask.done(`${browser.timezone ?? "?"} · ${browser.languages.slice(0, 3).join(", ") || "?"}`);
 
-  const [v4, v6] = await Promise.all([
+  const [v4, v6, rtc] = await Promise.all([
     run("v4", probeV4, v4Task, session.setV4),
     run("v6", probeV6, v6Task, session.setV6),
+    runWebRTC(session, io, rtcTask),
   ]);
   if (io.signal.aborted) return;
 
   // The same inputs give the same findings in any language, so the list is
   // worked out again as it renders.
   const input = { connection: session.connection(), v4, v6, browser };
-  if (!analyze(input).length) return;
+  const known = knownAddresses(session, v4, v6);
+  printFindings(io, (m) => [...analyze(input, m.findings), ...(rtc ? assessWebRTC(rtc, known, m.privacy.verdicts) : [])]);
+}
+
+// ---------- shared ----------
+
+/** A findings block, worked out again as it renders so it follows a language switch. */
+function printFindings(io: IO, findings: (m: Messages) => Finding[]) {
+  if (!findings(tNow()).length) return;
   io.blank();
   io.print((m) => m.probe.findings, "dim");
   io.node(() => (
-    <For each={analyze(input, t().findings)}>
+    <For each={findings(t())}>
       {(f) => (
         <div class={`term-line whitespace-pre-wrap break-words tone-${f.tone}`}>
           {mark(f.tone)} {f.text}
@@ -168,6 +195,277 @@ async function probe(session: Session, io: IO) {
     </For>
   ));
 }
+
+/** Addresses sites already see: the page's own, and where each IP family leaves from. */
+function knownAddresses(session: Session, v4 = session.v4(), v6 = session.v6()): string[] {
+  return [session.connection()?.ip, v4.status === "ok" ? v4.trace.ip : null, v6.status === "ok" ? v6.trace.ip : null].filter(
+    (ip): ip is string => !!ip,
+  );
+}
+
+type Cell = string | ((m: Messages) => string);
+
+/**
+ * Columns sized to their widest cell: a grid rather than padded text, so CJK
+ * headers line up, and it scrolls sideways on a narrow screen instead of wrapping.
+ */
+function table(io: IO, head: Cell[], rows: Cell[][], tones: Array<Tone | undefined> = []) {
+  const cell = (c: Cell, m: Messages) => (typeof c === "function" ? c(m) : c);
+  io.node(() => (
+    <div class="term-line overflow-x-auto">
+      <div class="grid w-max gap-x-[2ch]" style={{ "grid-template-columns": `repeat(${head.length}, max-content)` }}>
+        <For each={head}>{(h) => <span class="tone-dim">{cell(h, t())}</span>}</For>
+        <For each={rows}>
+          {(row, i) => <For each={row}>{(c) => <span class={tones[i()] ? `tone-${tones[i()]}` : undefined}>{cell(c, t())}</span>}</For>}
+        </For>
+      </div>
+    </div>
+  ));
+}
+
+// ---------- privacy: webrtc ----------
+
+async function runWebRTC(session: Session, io: IO, task: Task): Promise<WebRTCResult | null> {
+  session.setWebrtc({ status: "running" });
+  try {
+    const result = await gatherCandidates(io.signal);
+    session.setWebrtc({ status: "ok", value: result });
+    if (!result.supported) task.done((m) => m.privacy.off, "ok");
+    else {
+      const s = summarizeWebRTC(result, knownAddresses(session));
+      task.done(
+        (m) =>
+          `${s.leaked.length ? m.privacy.reveals(s.leaked.join(", ")) : s.publicSeen.length ? `${s.publicSeen.join(", ")} · ${m.privacy.noLeak}` : m.privacy.noPublic(result.candidates.length)} · ${result.ms}ms`,
+        s.leaked.length || s.lan.length ? "warn" : "dim",
+      );
+    }
+    return result;
+  } catch (err) {
+    const code = io.signal.aborted ? "cancelled" : describeError(err);
+    session.setWebrtc({ status: "fail", error: code });
+    task.fail((m) => errorText(code, m));
+    return null;
+  }
+}
+
+async function webrtc(session: Session, io: IO) {
+  const task = io.task((m) => (
+    <>
+      webrtc <span class="tone-dim">{m.privacy.webrtcGather}</span>
+    </>
+  ));
+  const result = await runWebRTC(session, io, task);
+  if (!result || io.signal.aborted) return;
+  const known = new Set(knownAddresses(session).map((a) => a.toLowerCase()));
+  const note = (c: IceCandidate): Cell => (m) =>
+    c.mdns ? m.privacy.noteMdns : known.has(c.address.toLowerCase()) ? m.privacy.noteVisible : c.type === "host" ? m.privacy.noteHost : m.privacy.noteStun;
+  if (result.candidates.length) {
+    table(
+      io,
+      [(m) => m.privacy.colType, (m) => m.privacy.colProto, (m) => m.privacy.colAddress, (m) => m.privacy.colNote],
+      result.candidates.map((c) => [c.type, c.protocol, c.address, note(c)]),
+      result.candidates.map((c) => (c.mdns || known.has(c.address.toLowerCase()) ? "dim" : "warn")),
+    );
+  }
+  const k = knownAddresses(session);
+  printFindings(io, (m) => assessWebRTC(result, k, m.privacy.verdicts));
+}
+
+// ---------- privacy: dns ----------
+
+async function runDns(session: Session, io: IO, task: Task): Promise<DnsLeakResult | null> {
+  session.setDns({ status: "running" });
+  try {
+    const result = await dnsLeakTest(io.signal);
+    session.setDns({ status: "ok", value: result });
+    const countries = [...new Set(result.resolvers.map((r) => r.country).filter(Boolean))];
+    task.done(
+      (m) =>
+        `${m.privacy.resolvers(result.resolvers.length)}${countries.length ? ` · ${countries.map((c) => `${flag(c)} ${c}`).join(" ")}` : ""} · ${result.ms}ms`,
+    );
+    return result;
+  } catch (err) {
+    const code = io.signal.aborted ? "cancelled" : describeError(err);
+    session.setDns({ status: "fail", error: code });
+    task.fail((m) => (code === "unreachable" ? m.privacy.servicesDown : errorText(code, m)));
+    return null;
+  }
+}
+
+async function dns(session: Session, io: IO) {
+  const task = io.task((m) => (
+    <>
+      dns <span class="tone-dim">{m.privacy.dnsWhat}</span>
+    </>
+  ));
+  const result = await runDns(session, io, task);
+  if (!result || io.signal.aborted) return;
+  table(
+    io,
+    [(m) => m.privacy.colResolver, (m) => m.privacy.colWhere, (m) => m.privacy.colOperator],
+    result.resolvers.map((r) => [
+      r.ip,
+      r.country ? `${flag(r.country)} ${[r.city, r.country].filter(Boolean).join(", ")}` : "—",
+      [r.isp ?? "—", publicResolverName(r.isp) ? `(${publicResolverName(r.isp)})` : ""].join(" ").trim(),
+    ]),
+  );
+  const connection = session.connection();
+  printFindings(io, (m) => assessDns(result, connection, m.privacy.verdicts, m.findings.and));
+  io.blank();
+  io.print((m) => m.privacy.dnsNote, "dim");
+}
+
+// ---------- privacy: fingerprint ----------
+
+/** Computes the fingerprint once per page; later calls reuse it. */
+export async function computeFingerprint(session: Session): Promise<Fingerprint | null> {
+  const current = session.fingerprint();
+  if (current.status === "ok") return current.value;
+  session.setFingerprint({ status: "running" });
+  try {
+    const value = await collectFingerprint();
+    session.setFingerprint({ status: "ok", value });
+    return value;
+  } catch (err) {
+    session.setFingerprint({ status: "fail", error: describeError(err) });
+    return null;
+  }
+}
+
+async function fingerprint(session: Session, io: IO) {
+  const task = io.task((m) => (
+    <>
+      fingerprint <span class="tone-dim">{m.privacy.fpWhat}</span>
+    </>
+  ));
+  const fp = await computeFingerprint(session);
+  if (!fp) return task.fail((m) => m.privacy.fpFailed);
+  task.done((m) => m.privacy.fpDone(fp.parts.length, fp.ms));
+  io.kv([
+    [(m) => m.privacy.id, () => <span class="tone-accent font-semibold tracking-wide">{formatId(fp.id)}</span>],
+    ...fp.parts.map(
+      (p) =>
+        [
+          (m: Messages) => (m.privacy.parts as Record<string, string>)[p.id] ?? p.label,
+          (m: Messages) => (p.id === "canvas" && fp.canvasNoise ? `${p.value}  ${m.privacy.noisy}` : p.value),
+        ] as const,
+    ),
+  ]);
+  printFindings(io, (m) => assessFingerprint(fp, m.privacy.verdicts));
+}
+
+// ---------- privacy: all three ----------
+
+async function privacy(session: Session, io: IO) {
+  const rtcTask = io.task((m) => (
+    <>
+      webrtc <span class="tone-dim">{m.privacy.webrtcWhat}</span>
+    </>
+  ));
+  const dnsTask = io.task((m) => (
+    <>
+      dns <span class="tone-dim">{m.privacy.dnsShort}</span>
+    </>
+  ));
+  const fpTask = io.task((m) => (
+    <>
+      fingerprint <span class="tone-dim">{m.privacy.fpShort}</span>
+    </>
+  ));
+  const [rtc, dnsResult, fp] = await Promise.all([
+    runWebRTC(session, io, rtcTask),
+    runDns(session, io, dnsTask),
+    computeFingerprint(session).then((fp) => {
+      if (fp) fpTask.done(() => <span class="tone-accent">{formatId(fp.id)}</span>);
+      else fpTask.fail((m) => m.privacy.fpFailed);
+      return fp;
+    }),
+  ]);
+  if (io.signal.aborted) return;
+  const known = knownAddresses(session);
+  const connection = session.connection();
+  printFindings(io, (m) => [
+    ...(rtc ? assessWebRTC(rtc, known, m.privacy.verdicts) : []),
+    ...(dnsResult ? assessDns(dnsResult, connection, m.privacy.verdicts, m.findings.and) : []),
+    ...(fp ? assessFingerprint(fp, m.privacy.verdicts).filter((f) => f.tone !== "info") : []),
+  ]);
+  io.blank();
+  io.print((m) => <span>{rich(m.privacy.details)}</span>, "dim");
+}
+
+// ---------- font ----------
+
+const FONT_SAMPLE = "0O il1 {} => != <= ->";
+
+function listFonts(session: Session, io: IO) {
+  const s = session.fonts.chosen();
+  loadFontFaces();
+  io.node(() => (
+    <div class="term-line overflow-x-auto">
+      <div class="grid w-max grid-cols-[max-content_max-content_max-content_max-content] items-baseline gap-x-[2ch]">
+        <For each={FONTS}>
+          {(f) => (
+            <>
+              <span class={f.id === s.font ? "tone-ok" : "tone-dim"}>{f.id === s.font ? "●" : " "}</span>
+              <span class={f.id === s.font ? "text-foreground" : undefined}>{f.id}</span>
+              <span style={{ "font-family": `${f.family}, monospace` }}>{f.name}</span>
+              <span class="tone-dim" style={{ "font-family": `${f.family}, monospace`, "font-variant-ligatures": f.ligatures ? "normal" : "none" }}>
+                {FONT_SAMPLE}
+              </span>
+            </>
+          )}
+        </For>
+      </div>
+    </div>
+  ));
+  io.blank();
+  io.kv([[(m) => m.font.current, describeSettings(s), "ok"]]);
+  io.print((m) => m.font.hint(MIN_SIZE, MAX_SIZE), "dim");
+}
+
+function runFont(session: Session, args: string[], io: IO) {
+  const [sub = "", ...rest] = args;
+  const fonts = session.fonts;
+  const word = sub.toLowerCase();
+  if (!sub) return listFonts(session, io);
+  if (word === "pick") return session.openFontPicker();
+  if (word === "reset") {
+    const s = fonts.reset();
+    return io.print((m) => m.font.set(describeSettings(s)), "ok");
+  }
+  if (word === "size") {
+    const raw = rest[0]?.replace(/px$/i, "");
+    const cur = fonts.chosen().size;
+    const n = raw === "+" ? cur + 1 : raw === "-" ? cur - 1 : Number(raw);
+    if (!raw || !Number.isFinite(n)) return io.print((m) => m.font.sizeUsage(MIN_SIZE, MAX_SIZE, cur), "dim");
+    const s = fonts.set({ size: n });
+    return io.print((m) => m.font.size(s.size), "ok");
+  }
+  if (word === "ligatures" || word === "liga") {
+    const v = rest[0]?.toLowerCase();
+    const on = v === "on" || v === "true" || v === "1" ? true : v === "off" || v === "false" || v === "0" ? false : !fonts.chosen().ligatures;
+    const s = fonts.set({ ligatures: on });
+    const f = findFont(s.font);
+    return io.print((m) => `${m.font.ligatures(on)}${on && f && !f.ligatures ? m.font.noLigatures(f.name) : ""}`, "ok");
+  }
+  const query = args.join(" ").trim();
+  const q = query.toLowerCase().replace(/[\s_]+/g, "-");
+  // Exact ids and names always mean a built-in font; a prefix only when it is one word.
+  const known =
+    FONTS.find((f) => f.id === q || f.name.toLowerCase().replace(/\s+/g, "-") === q) ??
+    (query.includes(" ") ? undefined : FONTS.find((f) => f.id.startsWith(q)));
+  if (known) {
+    fonts.set({ font: known.id });
+    return io.print((m) => m.font.set(known.name), "ok");
+  }
+  // Anything else is the name of a font installed on this device.
+  const name = cleanFamily(query);
+  if (!name) return io.print((m) => m.font.notAName(query), "err");
+  if (!isFontInstalled(name)) return io.print((m) => m.font.notInstalled(name), "err");
+  fonts.set({ font: "custom", custom: name });
+  io.print((m) => m.font.setLocal(name), "ok");
+}
+
 
 /** What you type for a family: its id ("tokyo-night"). */
 const themeSlug = (f: Family) => f.id;
@@ -313,6 +611,7 @@ const TOUR: Array<{ step: TourStep; run?: string }> = [
   { step: "ping", run: "ping 10" },
   { step: "tls", run: "tls" },
   { step: "headers", run: "headers" },
+  { step: "privacy", run: "privacy" },
   { step: "finish" },
 ];
 
@@ -373,6 +672,30 @@ export function createCommands(session: Session): Command[] {
       summary: () => t().cmd.whois,
       aliases: ["rdap"],
       run: (args, io) => whois(args, io),
+    },
+    {
+      name: "privacy",
+      summary: () => t().cmd.privacy,
+      aliases: ["audit"],
+      run: (_args, io) => privacy(session, io),
+    },
+    {
+      name: "webrtc",
+      summary: () => t().cmd.webrtc,
+      aliases: ["rtc"],
+      run: (_args, io) => webrtc(session, io),
+    },
+    {
+      name: "dns",
+      summary: () => t().cmd.dns,
+      aliases: ["dnsleak"],
+      run: (_args, io) => dns(session, io),
+    },
+    {
+      name: "fingerprint",
+      summary: () => t().cmd.fingerprint,
+      aliases: ["fp"],
+      run: (_args, io) => fingerprint(session, io),
     },
     {
       name: "check",
@@ -451,6 +774,13 @@ export function createCommands(session: Session): Command[] {
       run: (args, io) => runTheme(session, args, io),
     },
     {
+      name: "font",
+      args: "[name|size|ligatures|pick]",
+      summary: () => t().cmd.font,
+      complete: () => [...FONTS.map((f) => f.id), "size", "ligatures", "pick", "reset"],
+      run: (args, io) => runFont(session, args, io),
+    },
+    {
       name: "lang",
       args: "[code]",
       summary: () => t().cmd.lang,
@@ -484,6 +814,10 @@ export function createCommands(session: Session): Command[] {
           ["check", (m) => m.about.check],
           ["ping", (m) => m.about.ping],
           ["share", (m) => m.about.share],
+          ["webrtc", (m) => m.about.webrtc],
+          ["dns", (m) => m.about.dns],
+          ["fingerprint", (m) => m.about.fingerprint],
+          [(m) => m.about.fonts, (m) => m.about.fontsWhat],
           [(m) => m.about.stack, (m) => m.about.stackWhat],
         ]);
       },

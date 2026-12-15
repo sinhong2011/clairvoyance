@@ -10,20 +10,29 @@ import {
 import { Kbd } from "@ashlar-ui/ui/components/kbd";
 import { ThemeToggle, useTheme } from "@ashlar-ui/ui/components/theme-toggle";
 import { WindowFrame, WindowFrameActions, WindowFrameBar, WindowFrameBody, WindowFrameTitle } from "@ashlar-ui/ui/components/window-frame";
-import { LanguagesIcon, PaletteIcon, SearchIcon, TerminalIcon } from "@ashlar-ui/ui/icons";
+import { SegmentedControl } from "@ashlar-ui/ui/components/segmented-control";
+import { LanguagesIcon, PaletteIcon, SearchIcon, ShieldIcon, TerminalIcon, TypeIcon } from "@ashlar-ui/ui/icons";
+import { cn } from "@ashlar-ui/ui/lib/utils";
 import type { Connection } from "@clairvoyance/core";
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { createAppearance } from "../lib/appearance";
-import { createCommands } from "../lib/commands";
+import { computeFingerprint, createCommands, type Session } from "../lib/commands";
+import type { DnsLeakResult } from "../lib/dnsleak";
+import type { Fingerprint } from "../lib/fingerprint";
+import { createFontSettings } from "../lib/font-settings";
+import { describeSettings } from "../lib/fonts";
 import { adoptLocaleFromUrl, LOCALE_NAMES, locale, t } from "../lib/i18n";
 import { rich } from "../lib/i18n/rich";
-import type { BrowserInfo, ProbeState } from "../lib/probe";
+import type { BrowserInfo, Check, ProbeState } from "../lib/probe";
 import { createTerminal, type PromptParts } from "../lib/terminal";
+import type { WebRTCResult } from "../lib/webrtc";
+import { FontPicker } from "./FontPicker";
 import { Inspector } from "./Inspector";
 import { LanguagePicker } from "./LanguagePicker";
 import { StatusBar } from "./StatusBar";
 import { TerminalPane } from "./TerminalPane";
 import { ThemePicker } from "./ThemePicker";
+import { TouchBar } from "./TouchBar";
 
 /**
  * The page: a design-tool canvas holding one terminal window, with an
@@ -36,8 +45,15 @@ export function Workbench(props: { connection: Connection | null }) {
   const [paletteOpen, setPaletteOpen] = createSignal(false);
   const [themesOpen, setThemesOpen] = createSignal(false);
   const [languagesOpen, setLanguagesOpen] = createSignal(false);
+  const [fontsOpen, setFontsOpen] = createSignal(false);
+  const [webrtc, setWebrtc] = createSignal<Check<WebRTCResult>>({ status: "idle" });
+  const [dns, setDns] = createSignal<Check<DnsLeakResult>>({ status: "idle" });
+  const [fingerprint, setFingerprint] = createSignal<Check<Fingerprint>>({ status: "idle" });
+  /** On a phone the terminal and the inspector take turns filling the window. */
+  const [mobileView, setMobileView] = createSignal<"terminal" | "inspector">("terminal");
   const theme = useTheme();
   const appearance = createAppearance();
+  const fonts = createFontSettings();
   const openThemePicker = () => {
     setPaletteOpen(false);
     // Let the command palette close first, so focus returns to the right place.
@@ -47,6 +63,10 @@ export function Workbench(props: { connection: Connection | null }) {
     setPaletteOpen(false);
     requestAnimationFrame(() => setLanguagesOpen(true));
   };
+  const openFontPicker = () => {
+    setPaletteOpen(false);
+    requestAnimationFrame(() => setFontsOpen(true));
+  };
   let input: HTMLInputElement | undefined;
 
   const prompt = (): PromptParts => ({
@@ -55,7 +75,7 @@ export function Workbench(props: { connection: Connection | null }) {
     cwd: "~",
   });
 
-  const commands = createCommands({
+  const session: Session = {
     connection: () => props.connection,
     v4,
     setV4,
@@ -63,12 +83,21 @@ export function Workbench(props: { connection: Connection | null }) {
     setV6,
     browser,
     setBrowser,
+    webrtc,
+    setWebrtc,
+    dns,
+    setDns,
+    fingerprint,
+    setFingerprint,
+    fonts,
+    openFontPicker,
     setTheme: (mode) => theme.setTheme(mode),
     appearance,
     openThemePicker,
     clear: () => terminal.clear(),
     history: () => terminal.history(),
-  });
+  };
+  const commands = createCommands(session);
 
   const terminal = createTerminal({
     commands: () => commands,
@@ -82,30 +111,64 @@ export function Workbench(props: { connection: Connection | null }) {
       io.print(() => (
         <span class="tone-dim">{rich(t().chrome.bootHint)}</span>
       ));
+      io.print(() => <span class="tone-dim">{rich(t().chrome.privacyHint)}</span>);
       // Printed in the server render, so the IP is on screen before any script runs.
       void run("whoami");
     },
   });
 
-  const focusInput = () => input?.focus({ preventScroll: true });
+  /**
+   * Focus the command line. On a touch screen that raises the keyboard over the
+   * results, so there it only happens when there is something to type (force).
+   */
+  const focusInput = (force = false) => {
+    if (!force && matchMedia("(pointer: coarse)").matches) return;
+    input?.focus({ preventScroll: true });
+  };
+  const fontName = () => describeSettings(fonts.settings()).split(" · ")[0]!;
+  const viewOptions = createMemo(() => [
+    { value: "terminal" as const, label: t().mobile.terminal },
+    { value: "inspector" as const, label: t().inspector.title },
+  ]);
+  /** From the inspector's Run buttons: on a phone, switch to the terminal to watch it. */
+  const runFromInspector = (cmd: string) => {
+    setMobileView("terminal");
+    void terminal.run(cmd);
+    requestAnimationFrame(() => focusInput());
+  };
 
   const runFromPalette = (name: string) => {
     setPaletteOpen(false);
+    setMobileView("terminal");
     const cmd = commands.find((c) => c.name === name);
     if (cmd?.args?.startsWith("<")) {
       terminal.setDraft(`${cmd.name} `);
-      requestAnimationFrame(focusInput);
+      requestAnimationFrame(() => focusInput(true));
       return;
     }
     void terminal.run(name);
-    requestAnimationFrame(focusInput);
+    requestAnimationFrame(() => focusInput());
   };
 
   onSettled(() => {
     adoptLocaleFromUrl();
     focusInput();
-    // The browser-only checks start as soon as the page is interactive.
-    void terminal.run("probe");
+    // The browser-only checks start as soon as the page is interactive. The
+    // fingerprint is computed quietly for the inspector; the DNS test talks to
+    // third parties, so it waits to be asked for.
+    void terminal.run("probe").then(() => computeFingerprint(session));
+
+    // iOS keeps the layout viewport when the keyboard opens; size the window
+    // to the visible part instead, so the input line stays above the keyboard.
+    const vv = window.visualViewport;
+    const fit = () => {
+      if (!vv) return;
+      document.documentElement.style.setProperty("--vvh", `${Math.round(vv.height)}px`);
+      if (vv.offsetTop > 0) window.scrollTo(0, 0);
+    };
+    fit();
+    vv?.addEventListener("resize", fit);
+    vv?.addEventListener("scroll", fit);
 
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -121,13 +184,19 @@ export function Workbench(props: { connection: Connection | null }) {
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      vv?.removeEventListener("resize", fit);
+      vv?.removeEventListener("scroll", fit);
+    };
   });
 
   return (
     <div class="canvas flex min-h-svh flex-col">
-      <main class="flex min-h-0 flex-1 flex-col p-2 sm:p-6 lg:p-8">
-        <WindowFrame class="mx-auto flex h-[calc(100svh-3rem)] max-h-[60rem] min-h-[34rem] w-full max-w-7xl sm:h-[calc(100svh-5rem)] lg:h-[calc(100svh-6rem)]">
+      <main class="flex min-h-0 flex-1 flex-col px-[max(0.25rem,env(safe-area-inset-left))] pt-[max(0.25rem,env(safe-area-inset-top))] pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:p-6 lg:p-8">
+        <h1 class="sr-only">{t().seo.h1}</h1>
+        {/* A phone gets the whole visible screen (above the keyboard); larger screens a floating window. */}
+        <WindowFrame class="mx-auto flex h-[calc(var(--vvh,100dvh)-0.5rem)] min-h-[22rem] w-full max-w-7xl sm:h-[calc(100svh-5rem)] sm:max-h-[60rem] sm:min-h-[34rem] lg:h-[calc(100svh-6rem)]">
           {/* The window's own bar holds what a page header would: name, command palette, light/dark. */}
           <WindowFrameBar>
             <WindowFrameTitle align="center" class="flex items-center gap-1.5">
@@ -141,7 +210,7 @@ export function Workbench(props: { connection: Connection | null }) {
                 type="button"
                 onClick={() => setPaletteOpen(true)}
                 aria-label={t().chrome.runCommand}
-                class="flex h-6 items-center gap-1.5 rounded-md px-1.5 text-ui-xs text-muted-foreground transition-colors duration-instant hover:bg-fill-hover hover:text-foreground focus-key:focus-border"
+                class="flex h-6 items-center gap-1.5 rounded-md px-1.5 text-ui-xs text-muted-foreground pointer-coarse:h-8 pointer-coarse:px-2 transition-colors duration-instant hover:bg-fill-hover hover:text-foreground focus-key:focus-border"
               >
                 <SearchIcon size={13} />
                 <span class="hidden lg:inline">{t().chrome.runCommand}</span>
@@ -154,14 +223,36 @@ export function Workbench(props: { connection: Connection | null }) {
             </WindowFrameActions>
           </WindowFrameBar>
           <WindowFrameBody class="flex flex-col">
+            {/* Below md the terminal and the inspector are tabs; from md they sit side by side. */}
+            <div class="flex shrink-0 items-center justify-center border-b border-border-subtle px-2 py-1.5 md:hidden">
+              <SegmentedControl
+                size="sm"
+                block
+                class="w-full max-w-xs"
+                ariaLabel={t().mobile.views}
+                value={mobileView()}
+                onChange={(v) => setMobileView(v)}
+                options={viewOptions()}
+              />
+            </div>
             <div class="flex min-h-0 flex-1 flex-col md:flex-row">
-              <TerminalPane terminal={terminal} prompt={prompt()} ref={(el) => (input = el)} class="min-h-[18rem] flex-1" />
+              <div class={cn("flex min-h-0 min-w-0 flex-1 flex-col", mobileView() === "inspector" && "max-md:hidden")}>
+                <TerminalPane terminal={terminal} prompt={prompt()} ref={(el) => (input = el)} class="min-h-0 flex-1" />
+                <TouchBar terminal={terminal} focusInput={focusInput} class="max-md:flex hidden pointer-coarse:flex" />
+              </div>
               <Inspector
                 connection={props.connection}
                 v4={v4()}
                 v6={v6()}
                 browser={browser()}
-                class="max-h-[45%] border-t border-border-subtle md:max-h-none md:w-80 md:border-t-0 md:border-s lg:w-88"
+                webrtc={webrtc()}
+                dns={dns()}
+                fingerprint={fingerprint()}
+                onRun={runFromInspector}
+                class={cn(
+                  "min-h-0 flex-1 md:w-80 md:flex-none md:border-s md:border-border-subtle lg:w-88",
+                  mobileView() === "terminal" && "max-md:hidden",
+                )}
               />
             </div>
             <StatusBar
@@ -174,12 +265,16 @@ export function Workbench(props: { connection: Connection | null }) {
               languageName={LOCALE_NAMES[locale()].native}
               languageShort={LOCALE_NAMES[locale()].short}
               onLanguageClick={openLanguagePicker}
+              fontName={describeSettings(fonts.settings())}
+              fontShort={fontName()}
+              onFontClick={openFontPicker}
             />
           </WindowFrameBody>
         </WindowFrame>
-        <p class="mx-auto mt-3 max-w-7xl px-1 text-center text-ui-xs text-muted-foreground">
-          {t().chrome.footer}
-        </p>
+        <footer class="mx-auto mt-3 max-w-7xl px-1 text-center text-ui-xs text-muted-foreground">
+          <p>{t().seo.features}</p>
+          <p class="mt-1">{t().chrome.footer}</p>
+        </footer>
       </main>
 
       <CommandDialog open={paletteOpen()} onOpenChange={setPaletteOpen} title={t().palette.title} class="bg-popover">
@@ -201,6 +296,22 @@ export function Workbench(props: { connection: Connection | null }) {
               <span>{t().palette.language}</span>
               <span class="truncate text-muted-foreground">{LOCALE_NAMES[locale()].native}</span>
             </CommandItem>
+            <CommandItem value="terminal font" keywords={["font", "typeface", "maple", "mono", "size", "ligatures", t().palette.font]} onSelect={openFontPicker}>
+              <TypeIcon />
+              <span>{t().palette.font}</span>
+              <span class="truncate text-muted-foreground">{describeSettings(fonts.settings())}</span>
+            </CommandItem>
+          </CommandGroup>
+          <CommandGroup heading={t().palette.privacy}>
+            <CommandItem
+              value="privacy check"
+              keywords={["leak", "webrtc", "dns", "fingerprint", "vpn", t().palette.runPrivacy]}
+              onSelect={() => runFromPalette("privacy")}
+            >
+              <ShieldIcon />
+              <span>{t().palette.runPrivacy}</span>
+              <span class="truncate text-muted-foreground">{t().palette.privacyWhat}</span>
+            </CommandItem>
           </CommandGroup>
           <CommandGroup heading={t().palette.commands}>
             <For each={commands}>
@@ -221,16 +332,31 @@ export function Workbench(props: { connection: Connection | null }) {
         open={themesOpen()}
         onOpenChange={(open) => {
           setThemesOpen(open);
-          if (!open) requestAnimationFrame(focusInput);
+          if (!open) requestAnimationFrame(() => focusInput());
         }}
         appearance={appearance}
+      />
+
+      <FontPicker
+        open={fontsOpen()}
+        onOpenChange={(open) => {
+          setFontsOpen(open);
+          if (!open) requestAnimationFrame(() => focusInput());
+        }}
+        fonts={fonts}
+        onCustom={() => {
+          setFontsOpen(false);
+          setMobileView("terminal");
+          terminal.setDraft('font "');
+          requestAnimationFrame(() => focusInput(true));
+        }}
       />
 
       <LanguagePicker
         open={languagesOpen()}
         onOpenChange={(open) => {
           setLanguagesOpen(open);
-          if (!open) requestAnimationFrame(focusInput);
+          if (!open) requestAnimationFrame(() => focusInput());
         }}
       />
     </div>

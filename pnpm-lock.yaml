@@ -197,12 +197,45 @@ importers:
       '@clairvoyance/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@fontsource-variable/cascadia-code':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/fira-code':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource-variable/geist-mono':
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource-variable/inter':
         specifier: ^5.3.2
         version: 5.3.2
+      '@fontsource-variable/jetbrains-mono':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/martian-mono':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/source-code-pro':
+        specifier: ^5.3.2
+        version: 5.3.2
+      '@fontsource-variable/victor-mono':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/commit-mono':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/ibm-plex-mono':
+        specifier: ^5.3.2
+        version: 5.3.2
+      '@fontsource/iosevka':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/maple-mono':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/monaspace-neon':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@kobalte/core':
         specifier: ^2.1.0
         version: 2.1.1(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)
@@ -217,7 +250,7 @@ importers:
         version: 2.0.5(solid-js@2.0.5)
       ashlarjs:
         specifier: ^0.1.1
-        version: 0.1.1(68cba3e4af7324443f5d77af7155a9eb)
+        version: 0.1.1(c20bb94b8902dbfd544508dcf5cfd325)
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -543,11 +576,44 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
+  '@fontsource-variable/cascadia-code@5.3.1':
+    resolution: {integrity: sha512-wIUiVHLbQOMmTrM+rWaiKhIGDA9zlAEKSAjgVabgrJxDESTO8bv3pfkD2yc1nFyyKsOtkZlstE6AVDfpRiKfAg==}
+
+  '@fontsource-variable/fira-code@5.3.1':
+    resolution: {integrity: sha512-oAo260uOuppbU9jM3fHISk7EFMiV2Rl9s1Lfd5NGVS9yJIUAjdtraTTz1iCL/glrum7T8oWOuiqj2MnoSdBIrg==}
+
   '@fontsource-variable/geist-mono@5.3.1':
     resolution: {integrity: sha512-v56FPkAweNYp/9XlfU2pTs+8nDAKDuP8VGyXty/95BDJjEuGftAY7sWQ58C7iQF2MXM4rL2zGlpzPDIEGJWebw==}
 
   '@fontsource-variable/inter@5.3.2':
     resolution: {integrity: sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A==}
+
+  '@fontsource-variable/jetbrains-mono@5.3.1':
+    resolution: {integrity: sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg==}
+
+  '@fontsource-variable/martian-mono@5.3.1':
+    resolution: {integrity: sha512-9SNMM0/LeboU5IAey0nbKeiM6jkdEsC3vFb9SURbWggcotSB26lvtLIPDKS8V5a43epWabJZalZCUVhjvYsaqA==}
+
+  '@fontsource-variable/source-code-pro@5.3.2':
+    resolution: {integrity: sha512-d5aBcYiBCGDznB0+IHHCr21nhSBNM21BlhP4oD4Bu1h9TotB2Cwma4YYC3kKp8tAZXh/siMZ/sseOBvTOGMBAQ==}
+
+  '@fontsource-variable/victor-mono@5.3.1':
+    resolution: {integrity: sha512-qUkk7/SsiSnyy7o+y7+P3TYg5RrlaujQXcwdNd24ktZbLP6wEycyhcZ6OvHqH0pWkPkZxfTSsmxvZUcYaTj9Tw==}
+
+  '@fontsource/commit-mono@5.3.1':
+    resolution: {integrity: sha512-NKZnGWGsKk3mm53dTQLOCbIPMc2jzSWSvViMzW1YzzAFTBRWUNcS0WaFKU3oq6vq0WnSO86U4SSxNof2ZW7zCQ==}
+
+  '@fontsource/ibm-plex-mono@5.3.2':
+    resolution: {integrity: sha512-FTiS2Eikv25AeMo5qslJhEAV4VWzREQE37VzgXCd3ekccNCGaegEhJdj+rPTvAIxNbshImF1GzOcLFQR9d6T/w==}
+
+  '@fontsource/iosevka@5.3.1':
+    resolution: {integrity: sha512-pIHbaABqzTDmBCV/+QfAFZuzLphcJwW1uBlmsMvUJwBbl/L3DDOYsn+b62gRqRSJqsbiipEDSQvGMr2tvRewZQ==}
+
+  '@fontsource/maple-mono@5.3.1':
+    resolution: {integrity: sha512-gbUpD7d6uPjwp/yoMRNsKZKTK9MLmt1kNvJGdKmlgT3fdzBZ01oDzCaps4suvgXj2HhIChdocD3ZXgXTDeePHQ==}
+
+  '@fontsource/monaspace-neon@5.3.1':
+    resolution: {integrity: sha512-hAXa4sNc/E7x211xPB1TaOGUn15CTzGH4aLa2Q0KpnjLRHqxZEZHXaXoRthcLAlVCb/gdQcKbcvRdTWhSz2fmw==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -3358,9 +3424,31 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
+  '@fontsource-variable/cascadia-code@5.3.1': {}
+
+  '@fontsource-variable/fira-code@5.3.1': {}
+
   '@fontsource-variable/geist-mono@5.3.1': {}
 
   '@fontsource-variable/inter@5.3.2': {}
+
+  '@fontsource-variable/jetbrains-mono@5.3.1': {}
+
+  '@fontsource-variable/martian-mono@5.3.1': {}
+
+  '@fontsource-variable/source-code-pro@5.3.2': {}
+
+  '@fontsource-variable/victor-mono@5.3.1': {}
+
+  '@fontsource/commit-mono@5.3.1': {}
+
+  '@fontsource/ibm-plex-mono@5.3.2': {}
+
+  '@fontsource/iosevka@5.3.1': {}
+
+  '@fontsource/maple-mono@5.3.1': {}
+
+  '@fontsource/monaspace-neon@5.3.1': {}
 
   '@img/colour@1.1.0': {}
 
@@ -4598,7 +4686,7 @@ snapshots:
     dependencies:
       dequal: 2.0.3
 
-  ashlarjs@0.1.1(68cba3e4af7324443f5d77af7155a9eb):
+  ashlarjs@0.1.1(c20bb94b8902dbfd544508dcf5cfd325):
     dependencies:
       '@mdx-js/rollup': 3.1.1(rollup@4.71.0)(supports-color@10.2.2)
       '@solidjs/meta': 2.0.0(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)

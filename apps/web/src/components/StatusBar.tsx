@@ -1,4 +1,4 @@
-import { LanguagesIcon, PaletteIcon } from "@ashlar-ui/ui/icons";
+import { LanguagesIcon, PaletteIcon, TypeIcon } from "@ashlar-ui/ui/icons";
 import { cn } from "@ashlar-ui/ui/lib/utils";
 import type { Connection } from "@clairvoyance/core";
 import { createSignal, onSettled } from "solid-js";
@@ -39,6 +39,11 @@ export function StatusBar(props: {
   /** EN, 繁, 日…: what fits on a phone. */
   languageShort: string;
   onLanguageClick: () => void;
+  /** "Maple Mono · 13px" */
+  fontName: string;
+  /** "Maple Mono": what fits on a phone. */
+  fontShort: string;
+  onFontClick: () => void;
 }) {
   // The clock only exists in the browser, so the server render and hydration agree.
   const [now, setNow] = createSignal<string | null>(null);
@@ -50,7 +55,7 @@ export function StatusBar(props: {
   });
   const edge = () => props.connection?.edge;
   return (
-    <div class="term flex h-7 shrink-0 items-center gap-3 overflow-hidden border-t border-border-subtle bg-secondary/60 px-3 text-ui-2xs whitespace-nowrap text-muted-foreground" role="status">
+    <div class="term flex h-7 shrink-0 items-center gap-3 overflow-hidden pointer-coarse:h-9 pointer-coarse:gap-2 border-t border-border-subtle bg-secondary/60 px-3 text-ui-2xs whitespace-nowrap text-muted-foreground" role="status">
       <span class="rounded-sm bg-success px-1.5 font-semibold text-success-foreground">clairvoyance</span>
       <span class="text-foreground">0:session{props.busy ? "+" : "*"}</span>
       <span class="hidden h-3 w-px bg-border sm:block" aria-hidden="true" />
@@ -63,8 +68,17 @@ export function StatusBar(props: {
       </span>
       <button
         type="button"
+        onClick={() => props.onFontClick()}
+        class="ms-auto inline-flex items-center gap-1 rounded-sm px-1 transition-colors duration-instant hover:bg-fill-hover hover:text-foreground focus-key:focus-border pointer-coarse:h-7 pointer-coarse:px-2 sm:ms-0"
+        aria-label={t().status.fontButton(props.fontName)}
+      >
+        <TypeIcon size={11} aria-hidden="true" />
+        <span class="hidden md:inline">{props.fontName}</span>
+      </button>
+      <button
+        type="button"
         onClick={() => props.onLanguageClick()}
-        class="ms-auto inline-flex items-center gap-1 rounded-sm px-1 transition-colors duration-instant hover:bg-fill-hover hover:text-foreground focus-key:focus-border sm:ms-0"
+        class="inline-flex items-center gap-1 rounded-sm px-1 pointer-coarse:h-7 pointer-coarse:px-2 transition-colors duration-instant hover:bg-fill-hover hover:text-foreground focus-key:focus-border sm:ms-0"
         aria-label={t().chrome.language(props.languageName)}
       >
         <LanguagesIcon size={11} aria-hidden="true" />
@@ -74,7 +88,7 @@ export function StatusBar(props: {
       <button
         type="button"
         onClick={() => props.onThemeClick()}
-        class="inline-flex items-center gap-1 rounded-sm px-1 transition-colors duration-instant hover:bg-fill-hover hover:text-foreground focus-key:focus-border"
+        class="inline-flex items-center gap-1 rounded-sm px-1 transition-colors duration-instant hover:bg-fill-hover hover:text-foreground focus-key:focus-border pointer-coarse:h-7 pointer-coarse:px-2"
         aria-label={t().status.themeButton(props.themeName)}
       >
         <PaletteIcon size={11} aria-hidden="true" />

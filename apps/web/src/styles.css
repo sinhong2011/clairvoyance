@@ -1,6 +1,9 @@
 @import "@ashlar-ui/tokens/styles/globals.css";
 @import "@fontsource-variable/inter/opsz.css";
 @import "@fontsource-variable/geist-mono/wght.css";
+/* Maple Mono, the default terminal font. The other built-in fonts are in fonts-extra.css, loaded on demand. */
+@import "@fontsource/maple-mono/latin-400.css";
+@import "@fontsource/maple-mono/latin-600.css";
 @source "../.ashlar-ui/packages/ui/src";
 
 /*
@@ -128,12 +131,30 @@ body {
   background-position: -8px -8px;
 }
 
-.term {
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-  line-height: 1.6;
-  font-variant-ligatures: none;
-  tab-size: 4;
+/*
+ * The terminal font. The pre-paint script sets --term-font, --term-size and
+ * --term-liga on <html> from the stored choice; these are the server's defaults.
+ */
+:root {
+  --term-font: "Maple Mono", ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", "PingFang TC", "Microsoft JhengHei", monospace;
+  --term-size: 13px;
+  --term-liga: none;
+}
+
+/* Every monospace surface follows the chosen font (unlayered, so it beats the font-mono utility). */
+.term,
+.font-mono {
+  font-family: var(--term-font);
+  font-variant-ligatures: var(--term-liga);
+}
+
+/* In a layer, so a text-* utility on the same element (the status bar, the JSON view) sets its own size. */
+@layer components {
+  .term {
+    font-size: var(--term-size);
+    line-height: 1.6;
+    tab-size: 4;
+  }
 }
 
 .term ::selection {
@@ -174,4 +195,14 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .term-line { animation: none; }
   .term-spinner::before { animation: none; content: "…"; }
+}
+
+/*
+ * Touch screens. iOS zooms the page into any input set below 16px, so the
+ * command line is never smaller than that there; long tables scroll sideways.
+ */
+@media (pointer: coarse) {
+  .term-input {
+    font-size: max(16px, var(--term-size));
+  }
 }
