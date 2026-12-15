@@ -21,3 +21,5 @@ async function forward(event: APIEvent) {
 
 export const GET = forward;
 export const HEAD = forward;
+export const POST = forward;
+export const DELETE = forward;

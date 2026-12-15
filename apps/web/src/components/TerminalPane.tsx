@@ -1,5 +1,6 @@
 import { cn } from "@ashlar-ui/ui/lib/utils";
 import { createEffect, For, Show } from "solid-js";
+import { t } from "../lib/i18n";
 import { PromptText, type PromptParts, type Terminal } from "../lib/terminal";
 
 /** The scrollback and the input line. Clicking anywhere that isn't a text selection focuses the input. */
@@ -30,6 +31,12 @@ export function TerminalPane(props: { terminal: Terminal; prompt: PromptParts; r
       return;
     }
     if (t.busy()) {
+      // A command waiting for the user (the tour): Enter goes on, Esc stops.
+      if (t.waiting() && (e.key === "Enter" || e.key === "Escape")) {
+        e.preventDefault();
+        t.press(e.key === "Enter" ? "next" : "quit");
+        return;
+      }
       if (e.key.length === 1 || e.key === "Enter") e.preventDefault();
       return;
     }
@@ -69,11 +76,34 @@ export function TerminalPane(props: { terminal: Terminal; prompt: PromptParts; r
         if (!window.getSelection()?.toString()) input.focus({ preventScroll: true });
       }}
     >
-      <div ref={scroller} class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-2 sm:px-5" role="log" aria-label="Terminal output">
+      <div ref={scroller} class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-2 sm:px-5" role="log" aria-label={t().term.output}>
         <For each={props.terminal.lines()}>{(line) => line.view()}</For>
 
         <label class="mt-1 flex items-center gap-2 whitespace-pre">
-          <Show when={!props.terminal.busy()} fallback={<span class="tone-dim">running… press Ctrl+C to cancel</span>}>
+          <Show
+            when={!props.terminal.busy()}
+            fallback={
+              <Show when={props.terminal.waiting()} fallback={<span class="tone-dim">{t().term.running}</span>}>
+                <span class="flex flex-wrap items-center gap-2 whitespace-normal">
+                  <button
+                    type="button"
+                    onClick={() => props.terminal.press("next")}
+                    class="rounded-sm bg-secondary px-1.5 text-foreground transition-colors duration-instant hover:bg-fill-hover focus-key:focus-border"
+                  >
+                    {t().term.next}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => props.terminal.press("quit")}
+                    class="rounded-sm px-1.5 text-muted-foreground transition-colors duration-instant hover:bg-fill-hover hover:text-foreground focus-key:focus-border"
+                  >
+                    {t().term.stop}
+                  </button>
+                  <span class="tone-dim">{t().term.waitHint}</span>
+                </span>
+              </Show>
+            }
+          >
             <PromptText {...props.prompt} />
           </Show>
           <input
@@ -86,7 +116,7 @@ export function TerminalPane(props: { terminal: Terminal; prompt: PromptParts; r
             onInput={(e) => props.terminal.setDraft(e.currentTarget.value)}
             onKeyDown={onKeyDown}
             readonly={props.terminal.busy()}
-            aria-label="Command"
+            aria-label={t().term.input}
             autocomplete="off"
             autocapitalize="off"
             spellcheck={false}

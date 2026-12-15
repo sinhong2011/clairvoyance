@@ -9,7 +9,8 @@
 
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, untrack } from "solid-js";
-import { pad } from "./format";
+import { t, type Messages } from "./i18n";
+import { rich } from "./i18n/rich";
 
 export type Tone = "ok" | "warn" | "err" | "info" | "dim" | "prompt";
 
@@ -19,10 +20,14 @@ export type Line = { id: number; view: () => JSX.Element };
  * What a command prints: text, or a view that builds JSX. Commands run in
  * event handlers, outside any reactive owner, so they hand over views and the
  * terminal builds the JSX when it renders the line.
+ *
+ * A view gets the messages of the active language, read as it renders: switch
+ * languages and everything already printed is said again in the new one. So
+ * commands put words in views, `(m) => m.whois.usage`, never in plain strings.
  */
-export type Content = string | number | (() => JSX.Element);
+export type Content = string | number | ((m: Messages) => JSX.Element);
 
-const show = (c: Content | undefined): JSX.Element => (typeof c === "function" ? c() : c);
+const show = (c: Content | undefined): JSX.Element => (typeof c === "function" ? c(t()) : c);
 
 export type Task = {
   done(detail?: Content, tone?: Tone): void;
@@ -33,17 +38,25 @@ export type IO = {
   print(text: Content, tone?: Tone): void;
   blank(): void;
   /** Two aligned columns: a dim label and its value. */
-  kv(rows: ReadonlyArray<readonly [label: string, value: Content, tone?: Tone]>): void;
+  kv(rows: ReadonlyArray<readonly [label: Content, value: Content, tone?: Tone]>): void;
   /** A line with a spinner that turns into ✓ or ✗ when the work settles. */
   task(label: Content): Task;
   node(view: () => JSX.Element): void;
+  /**
+   * Waits for the user: Enter (or the "next" button) resolves "next", Esc
+   * "quit". The input line shows what to press meanwhile.
+   */
+  waitKey(): Promise<"next" | "quit">;
+  /** Runs another command as if typed, under the same ^C, without adding to history. */
+  exec(input: string): Promise<void>;
   /** Aborts when the user presses ^C. */
   signal: AbortSignal;
 };
 
 export type Command = {
   name: string;
-  summary: string;
+  /** In the active language; read where it is shown. */
+  summary: () => string;
   /** Arguments, e.g. "<ip|asn|domain>". A command with required arguments is inserted, not run, from the palette. */
   args?: string;
   aliases?: string[];
@@ -91,6 +104,8 @@ export function createTerminal(options: TerminalOptions) {
   let setLines: (lines: Line[]) => void = () => {};
   const [busy, setBusy] = createSignal(false);
   const [draft, setDraft] = createSignal("");
+  const [waiting, setWaiting] = createSignal(false);
+  let keyWaiter: ((key: "next" | "quit") => void) | null = null;
 
   let controller: AbortController | null = null;
   const history: string[] = [];
@@ -112,16 +127,16 @@ export function createTerminal(options: TerminalOptions) {
     print: (text, tone) =>
       append(() => <div class={`term-line whitespace-pre-wrap break-words ${toneClass(tone) ?? ""}`}>{show(text)}</div>),
     blank: () => append(() => <div class="h-[1.6em]" aria-hidden="true" />),
+    // A grid, not space padding: CJK labels are double width in a monospace font.
     kv: (rows) => {
-      const width = Math.max(...rows.map((r) => r[0].length)) + 3;
       append(() => (
-        <div class="term-line">
+        <div class="term-line grid grid-cols-[max-content_minmax(0,1fr)] gap-x-[3ch]">
           <For each={rows}>
             {(row) => (
-              <div class="flex whitespace-pre-wrap break-all">
-                <span class="tone-dim shrink-0">{pad(row[0], width)}</span>
-                <span class={toneClass(row[2])}>{show(row[1])}</span>
-              </div>
+              <>
+                <span class="tone-dim whitespace-pre">{show(row[0])}</span>
+                <span class={`min-w-0 whitespace-pre-wrap wrap-anywhere ${toneClass(row[2]) ?? ""}`}>{show(row[1])}</span>
+              </>
             )}
           </For>
         </div>
@@ -134,11 +149,11 @@ export function createTerminal(options: TerminalOptions) {
         <div class="term-line flex gap-2 whitespace-pre-wrap" aria-live="polite">
           <span class="w-3 shrink-0 text-center">
             {state().status === "run" ? (
-              <span class="term-spinner tone-info" aria-label="running" />
+              <span class="term-spinner tone-info" aria-label={t().term.spinRunning} />
             ) : state().status === "ok" ? (
-              <span class="tone-ok" aria-label="done">✓</span>
+              <span class="tone-ok" aria-label={t().term.spinDone}>✓</span>
             ) : (
-              <span class="tone-err" aria-label="failed">✗</span>
+              <span class="tone-err" aria-label={t().term.spinFailed}>✗</span>
             )}
           </span>
           <span class="min-w-0 break-words">
@@ -167,6 +182,27 @@ export function createTerminal(options: TerminalOptions) {
       };
     },
     node: (view) => append(view),
+    waitKey: () =>
+      new Promise((resolve) => {
+        if (signal.aborted) return resolve("quit");
+        const done = (key: "next" | "quit") => {
+          signal.removeEventListener("abort", onAbort);
+          keyWaiter = null;
+          setWaiting(false);
+          resolve(key);
+        };
+        const onAbort = () => done("quit");
+        signal.addEventListener("abort", onAbort);
+        keyWaiter = done;
+        setWaiting(true);
+      }),
+    exec: async (input) => {
+      echo(input);
+      const [name = "", ...args] = tokenize(input);
+      const command = find(name);
+      if (!command) return;
+      await command.run(args, makeIO(signal));
+    },
   });
 
   const find = (name: string) => {
@@ -197,8 +233,8 @@ export function createTerminal(options: TerminalOptions) {
     const [name = "", ...args] = tokenize(text);
     const command = find(name);
     if (!command) {
-      makeIO(new AbortController().signal).print(`command not found: ${name}`, "err");
-      makeIO(new AbortController().signal).print("type help to see what is here", "dim");
+      makeIO(new AbortController().signal).print((m) => m.term.notFound(name), "err");
+      makeIO(new AbortController().signal).print((m) => <span>{rich(m.term.tryHelp)}</span>, "dim");
       return;
     }
     const current = new AbortController();
@@ -278,9 +314,18 @@ export function createTerminal(options: TerminalOptions) {
   const [lines, writeLines] = createSignal<Line[]>(buffer);
   setLines = (next) => writeLines(next);
 
+  /** A key for a command waiting in waitKey(); false when none is waiting. */
+  function press(key: "next" | "quit") {
+    if (!keyWaiter) return false;
+    keyWaiter(key);
+    return true;
+  }
+
   return {
     lines,
     busy,
+    waiting,
+    press,
     draft,
     setDraft,
     run,

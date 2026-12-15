@@ -1,10 +1,17 @@
 // Reads the probes together and says what they mean. Pure, so it can be
 // tested without a browser.
 
-import type { Connection } from "@clairvoyance/core";
+import { hasProxyEvidence, type Connection } from "@clairvoyance/core";
+import { en, type Messages } from "./i18n/en";
 import type { BrowserInfo, ProbeState } from "./probe";
 
-export type Finding = { tone: "ok" | "warn" | "info" | "dim"; text: string };
+type FindingText = Messages["findings"];
+
+/** `kind` groups transport findings, so the tls and headers commands can pick theirs. */
+/** The mark a finding is printed with. */
+export const mark = (tone: string) => (tone === "ok" ? "✓" : tone === "warn" ? "!" : "·");
+
+export type Finding = { tone: "ok" | "warn" | "info" | "dim"; text: string; kind?: "tls" | "proxy" | "http" };
 
 /** Minutes east of UTC for a time zone, at `at`. Null when the zone is unknown. */
 export function utcOffset(timeZone: string, at = new Date()): number | null {
@@ -37,13 +44,63 @@ export const formatOffset = (mins: number) => {
   return `UTC${sign}${Math.floor(a / 60)}${a % 60 ? `:${String(a % 60).padStart(2, "0")}` : ""}`;
 };
 
-export function analyze(input: {
-  connection: Connection | null;
-  v4: ProbeState;
-  v6: ProbeState;
-  browser: BrowserInfo | null;
-  at?: Date;
-}): Finding[] {
+/**
+ * The browser and major version a User-Agent claims, for the browsers whose
+ * default TLS behaviour we can reason about. Null for anything else.
+ */
+export function claimedBrowser(ua: string | null | undefined): { name: "chrome" | "firefox"; major: number } | null {
+  if (!ua || /mobile|android|iphone|ipad/i.test(ua)) return null;
+  const firefox = /Firefox\/(\d+)/.exec(ua);
+  if (firefox) return { name: "firefox", major: Number(firefox[1]) };
+  // Edge, Brave, Arc, Opera: all Chromium, all say Chrome/N.
+  const chrome = /Chrome\/(\d+)/.exec(ua);
+  if (chrome) return { name: "chrome", major: Number(chrome[1]) };
+  return null;
+}
+
+/** Desktop releases that offer X25519MLKEM768 by default. */
+const PQ_SINCE = { chrome: 131, firefox: 132 } as const;
+
+/** What the TLS handshake and the request headers say about the path to the edge. */
+export function analyzeTransport(c: Connection | null, m: FindingText = en.findings): Finding[] {
+  if (!c) return [];
+  const out: Finding[] = [];
+  const tls = c.tls;
+  if (tls?.postQuantum === true) {
+    out.push({ tone: "ok", kind: "tls", text: m.pq(tls.keyExchange ?? "") });
+  } else if (tls?.postQuantum === false) {
+    const claimed = claimedBrowser(c.client.userAgent);
+    if (claimed && claimed.major >= PQ_SINCE[claimed.name]) {
+      out.push({ tone: "warn", kind: "tls", text: m.pqDowngrade(tls.keyExchange ?? "") });
+    } else {
+      out.push({ tone: "dim", kind: "tls", text: m.classical(tls.keyExchange ?? "") });
+    }
+  }
+  if (c.proxy && hasProxyEvidence(c.proxy)) {
+    const parts = [
+      c.proxy.forwardedFor.length ? `X-Forwarded-For ${c.proxy.forwardedFor.join(", ")}` : null,
+      c.proxy.via ? `Via ${c.proxy.via}` : null,
+      c.proxy.forwarded ? `Forwarded ${c.proxy.forwarded}` : null,
+      ...c.proxy.other.map(([k]) => k),
+    ].filter(Boolean);
+    out.push({ tone: "warn", kind: "proxy", text: m.proxyHeaders(parts.join(" · ")) });
+  }
+  if (c.edge.httpProtocol === "HTTP/1.1" && claimedBrowser(c.client.userAgent)) {
+    out.push({ tone: "info", kind: "http", text: m.http11 });
+  }
+  return out;
+}
+
+export function analyze(
+  input: {
+    connection: Connection | null;
+    v4: ProbeState;
+    v6: ProbeState;
+    browser: BrowserInfo | null;
+    at?: Date;
+  },
+  m: FindingText = en.findings,
+): Finding[] {
   const { connection: c, v4, v6, browser } = input;
   const out: Finding[] = [];
 
@@ -54,12 +111,9 @@ export function analyze(input: {
     const a = utcOffset(browserZone, input.at);
     const b = utcOffset(ipZone, input.at);
     if (a !== null && b !== null && a !== b) {
-      out.push({
-        tone: "warn",
-        text: `browser clock says ${browserZone} (${formatOffset(a)}), your IP is placed in ${ipZone} (${formatOffset(b)}): a VPN or proxy, or a travelling laptop`,
-      });
+      out.push({ tone: "warn", text: m.tzMismatch(browserZone, formatOffset(a), ipZone, formatOffset(b)) });
     } else if (a !== null && b !== null) {
-      out.push({ tone: "ok", text: `browser time zone agrees with your IP's location (${formatOffset(a)})` });
+      out.push({ tone: "ok", text: m.tzMatch(formatOffset(a)) });
     }
   }
 
@@ -67,17 +121,14 @@ export function analyze(input: {
   const v6ok = v6.status === "ok" ? v6.trace : null;
 
   if (v4ok && v6ok) {
-    out.push({ tone: "ok", text: "dual-stack: IPv4 and IPv6 both reach the internet" });
+    out.push({ tone: "ok", text: m.dualStack });
     if (v4ok.loc && v6ok.loc && v4ok.loc !== v6ok.loc) {
-      out.push({
-        tone: "warn",
-        text: `IPv4 leaves from ${v4ok.loc} but IPv6 from ${v6ok.loc}: one family may be bypassing your VPN`,
-      });
+      out.push({ tone: "warn", text: m.familySplit(v4ok.loc, v6ok.loc) });
     }
   } else if (v4ok && v6.status === "fail") {
-    out.push({ tone: "dim", text: "no IPv6 route: sites only ever see your IPv4 address" });
+    out.push({ tone: "dim", text: m.noIpv6 });
   } else if (v6ok && v4.status === "fail") {
-    out.push({ tone: "info", text: "IPv6 only: no IPv4 route from this network" });
+    out.push({ tone: "info", text: m.ipv6Only });
   }
 
   // A private or loopback address means a local dev server or a proxy in front
@@ -85,18 +136,16 @@ export function analyze(input: {
   if (c?.ip && !isLocalAddress(c.ip) && (v4ok || v6ok)) {
     const seen = [v4ok?.ip, v6ok?.ip].filter(Boolean);
     if (!seen.includes(c.ip)) {
-      out.push({
-        tone: "warn",
-        text: `this page was loaded from ${c.ip}, the probes left from ${seen.join(" and ")}: traffic to different hosts takes different routes (proxy rules?)`,
-      });
+      out.push({ tone: "warn", text: m.routeSplit(c.ip, seen.join(m.and)) });
     }
   }
 
   if (v4ok?.warp === "on" || v6ok?.warp === "on") {
-    out.push({ tone: "info", text: "Cloudflare WARP is on for this connection" });
+    out.push({ tone: "info", text: m.warp });
   }
-  if (browser?.webdriver) out.push({ tone: "warn", text: "navigator.webdriver is set: this browser is being automated" });
-  if (browser?.gpc) out.push({ tone: "ok", text: "Global Privacy Control is on" });
+  if (browser?.webdriver) out.push({ tone: "warn", text: m.webdriver });
+  if (browser?.gpc) out.push({ tone: "ok", text: m.gpc });
 
+  out.push(...analyzeTransport(c, m));
   return out;
 }

@@ -1,12 +1,17 @@
 // The commands this terminal knows. Each prints through the IO it is handed;
-// none touch the DOM.
+// none touch the DOM. Words go in views, `(m) => m.…`, so printed output
+// follows a language switch (see Content in terminal.tsx).
 
 import type { Connection, WhoisResult } from "@clairvoyance/core";
 import { parseLookupTarget } from "@clairvoyance/core";
 import { For, type Accessor } from "solid-js";
 import type { Appearance } from "./appearance";
-import { analyze } from "./findings";
-import { countryName, flag } from "./format";
+import { runCheck, printHeaders, printTls, runPing, runShare, runUnshare, sharedReportIds } from "./edge-commands";
+import { analyze, mark } from "./findings";
+import { countryName, flag, formatBps } from "./format";
+import { errorText, LOCALE_NAMES, LOCALES, locale, setLocale, t, tNow, toLocale, type Messages } from "./i18n";
+import type { Detail } from "./i18n/en";
+import { rich } from "./i18n/rich";
 import { describeError, probeV4, probeV6, readBrowser, type BrowserInfo, type ProbeState } from "./probe";
 import type { Command, IO } from "./terminal";
 import { FAMILIES, swatch, type Family } from "./themes";
@@ -26,46 +31,46 @@ export type Session = {
   history: () => string[];
 };
 
-const place = (c: Connection) =>
-  [c.location.city, c.location.region, c.location.country].filter(Boolean).join(", ") || "unknown";
-
 export function printConnection(io: IO, c: Connection | null) {
   if (!c) {
-    io.print("no connection details: this page was not served by the edge", "warn");
+    io.print((m) => m.whoami.none, "warn");
     return;
   }
   const loc = c.location;
+  const place = [loc.city, loc.region, loc.country].filter(Boolean).join(", ");
   io.kv([
-    ["ip", c.ip ? `${c.ip}${c.family ? `  (IPv${c.family})` : ""}` : "unknown", "ok"],
-    ["location", `${flag(loc.country)} ${place(c)}`.trim()],
+    [(m) => m.whoami.ip, (m) => (c.ip ? `${c.ip}${c.family ? `  (IPv${c.family})` : ""}` : m.whoami.unknown), "ok"],
+    [(m) => m.whoami.location, (m) => `${flag(loc.country)} ${place || m.whoami.unknown}`.trim()],
     ...(loc.latitude !== null && loc.longitude !== null
-      ? ([["coords", `${loc.latitude.toFixed(4)}, ${loc.longitude.toFixed(4)}`]] as const)
+      ? ([[(m: Messages) => m.whoami.coords, `${loc.latitude.toFixed(4)}, ${loc.longitude.toFixed(4)}`]] as const)
       : []),
-    ["timezone", loc.timezone ?? "unknown"],
-    ["network", c.network.asn ? `AS${c.network.asn}  ${c.network.organization ?? ""}`.trim() : "unknown"],
-    [
-      "edge",
-      [c.edge.colo, c.edge.httpProtocol, c.edge.tlsVersion].filter(Boolean).join(" · ") || "unknown",
-      "info",
-    ],
+    [(m) => m.whoami.timezone, (m) => loc.timezone ?? m.whoami.unknown],
+    [(m) => m.whoami.network, (m) => (c.network.asn ? `AS${c.network.asn}  ${c.network.organization ?? ""}`.trim() : m.whoami.unknown)],
+    [(m) => m.whoami.edge, (m) => [c.edge.colo, c.edge.httpProtocol, c.edge.tlsVersion].filter(Boolean).join(" · ") || m.whoami.unknown, "info"],
+    ...(c.tls?.keyExchange
+      ? ([
+          [
+            (m: Messages) => m.whoami.keyExchange,
+            (m: Messages) => `${c.tls.keyExchange}${c.tls.postQuantum ? `  ${m.whoami.postQuantum}` : ""}`,
+            c.tls.postQuantum ? "ok" : undefined,
+          ],
+        ] as const)
+      : []),
+    ...(c.edge.deliveryRateBps
+      ? ([[(m: Messages) => m.whoami.link, (m: Messages) => `~${formatBps(c.edge.deliveryRateBps!)}  ${m.whoami.linkNote}`]] as const)
+      : []),
   ]);
 }
 
 async function whois(args: string[], io: IO) {
   const q = args.join(" ").trim();
-  if (!q) {
-    io.print("usage: whois <ip|asn|domain>     e.g. whois 1.1.1.1 · whois AS13335 · whois example.com", "dim");
-    return;
-  }
+  if (!q) return io.print((m) => m.whois.usage, "dim");
   const target = parseLookupTarget(q);
-  if (!target) {
-    io.print(`whois: "${q}" is not an IP address, an AS number or a domain name`, "err");
-    return;
-  }
+  if (!target) return io.print((m) => m.whois.invalid(q), "err");
   const label = target.kind === "asn" ? `AS${target.value}` : String(target.value);
-  const task = io.task(() => (
+  const task = io.task((m) => (
     <>
-      rdap <span class="tone-dim">querying</span> {label}
+      rdap <span class="tone-dim">{m.whois.querying}</span> {label}
     </>
   ));
   const started = performance.now();
@@ -73,7 +78,8 @@ async function whois(args: string[], io: IO) {
     const res = await fetch(`/api/whois?q=${encodeURIComponent(q)}`, { signal: io.signal });
     const body = (await res.json().catch(() => ({}))) as Partial<WhoisResult> & { error?: string; detail?: string };
     if (!res.ok) {
-      task.fail(body.detail ?? body.error ?? `HTTP ${res.status}`);
+      const why = body.detail ?? body.error ?? `HTTP ${res.status}`;
+      task.fail((m) => (res.status === 429 ? m.errors.rateLimited : why));
       return;
     }
     const result = body as WhoisResult;
@@ -81,25 +87,25 @@ async function whois(args: string[], io: IO) {
     io.print(() => <span class="font-semibold text-foreground">{result.title}</span>);
     if (result.rows.length) io.kv(result.rows.map((r) => [r.label, r.value] as const));
   } catch (err) {
-    if (io.signal.aborted) task.fail("cancelled");
-    else task.fail(describeError(err));
+    const code = io.signal.aborted ? "cancelled" : describeError(err);
+    task.fail((m) => errorText(code, m));
   }
 }
 
 async function probe(session: Session, io: IO) {
-  const v4Task = io.task(() => (
+  const v4Task = io.task((m) => (
     <>
-      ipv4 <span class="tone-dim">via 1.0.0.1</span>
+      ipv4 <span class="tone-dim">{m.probe.via} 1.0.0.1</span>
     </>
   ));
-  const v6Task = io.task(() => (
+  const v6Task = io.task((m) => (
     <>
-      ipv6 <span class="tone-dim">via 2606:4700:4700::1111</span>
+      ipv6 <span class="tone-dim">{m.probe.via} 2606:4700:4700::1111</span>
     </>
   ));
-  const browserTask = io.task(() => (
+  const browserTask = io.task((m) => (
     <>
-      browser <span class="tone-dim">time zone, languages, privacy signals</span>
+      {m.probe.browser} <span class="tone-dim">{m.probe.browserWhat}</span>
     </>
   ));
 
@@ -129,7 +135,7 @@ async function probe(session: Session, io: IO) {
       return state;
     } catch (err) {
       const error = describeError(err);
-      task.fail(family === "v6" && error === "unreachable" ? "no IPv6 route" : error);
+      task.fail((m) => (family === "v6" && error === "unreachable" ? m.errors.noIpv6Route : errorText(error, m)));
       const state: ProbeState = { status: "fail", error };
       set(state);
       return state;
@@ -146,14 +152,21 @@ async function probe(session: Session, io: IO) {
   ]);
   if (io.signal.aborted) return;
 
-  const findings = analyze({ connection: session.connection(), v4, v6, browser });
-  if (!findings.length) return;
+  // The same inputs give the same findings in any language, so the list is
+  // worked out again as it renders.
+  const input = { connection: session.connection(), v4, v6, browser };
+  if (!analyze(input).length) return;
   io.blank();
-  io.print("findings", "dim");
-  for (const f of findings) {
-    const mark = f.tone === "ok" ? "✓" : f.tone === "warn" ? "!" : "·";
-    io.print(`${mark} ${f.text}`, f.tone);
-  }
+  io.print((m) => m.probe.findings, "dim");
+  io.node(() => (
+    <For each={analyze(input, t().findings)}>
+      {(f) => (
+        <div class={`term-line whitespace-pre-wrap break-words tone-${f.tone}`}>
+          {mark(f.tone)} {f.text}
+        </div>
+      )}
+    </For>
+  ));
 }
 
 /** What you type for a family: its id ("tokyo-night"). */
@@ -174,8 +187,8 @@ function runTheme(session: Session, args: string[], io: IO) {
   if (arg === "light" || arg === "dark" || arg === "system") {
     session.setTheme(arg);
     const f = session.appearance.current();
-    const note = f.variants.length === 1 ? `  (${f.name} has only a ${f.variants[0]!.dark ? "dark" : "light"} variant)` : "";
-    io.print(`mode: ${arg}${note}`, "ok");
+    const only = f.variants.length === 1 ? f.variants[0]!.dark : null;
+    io.print((m) => `${m.theme.mode(arg)}${only === null ? "" : m.theme.onlyVariant(f.name, only)}`, "ok");
     return;
   }
   if (arg === "pick") {
@@ -184,12 +197,9 @@ function runTheme(session: Session, args: string[], io: IO) {
   }
   if (arg) {
     const family = findTheme(arg);
-    if (!family) {
-      io.print(`theme: no theme called "${arg}". Run theme to list them.`, "err");
-      return;
-    }
+    if (!family) return io.print((m) => m.theme.unknown(arg), "err");
     session.appearance.setFamily(family.id);
-    io.print(`theme: ${family.name}`, "ok");
+    io.print((m) => m.theme.set(family.name), "ok");
     return;
   }
   const current = session.appearance.chosen();
@@ -207,7 +217,10 @@ function runTheme(session: Session, args: string[], io: IO) {
                 <For each={dots}>{(c) => <span class="h-3 w-3.5" style={{ background: c }} />}</For>
               </span>
               <span class="truncate tone-dim">
-                {f.name} · {f.variants.length === 0 ? "light/dark" : f.variants.map((v) => (v.dark ? "dark" : "light")).join("/")}
+                {f.name} ·{" "}
+                {f.variants.length === 0
+                  ? `${t().themes.light}/${t().themes.dark}`
+                  : f.variants.map((v) => (v.dark ? t().themes.dark : t().themes.light)).join("/")}
               </span>
             </div>
           );
@@ -216,85 +229,238 @@ function runTheme(session: Session, args: string[], io: IO) {
     </div>
   ));
   io.blank();
-  io.print("theme <name> to switch · theme pick for a live preview · theme light|dark|system for the mode", "dim");
+  io.print((m) => m.theme.hint, "dim");
 }
+
+function runLang(args: string[], io: IO) {
+  const arg = args.join(" ").trim();
+  if (arg) {
+    const next = toLocale(arg);
+    if (!next) return io.print((m) => m.lang.unknown(arg), "err");
+    setLocale(next);
+    io.print((m) => m.lang.set(LOCALE_NAMES[next].native), "ok");
+    return;
+  }
+  const current = locale();
+  io.kv(
+    LOCALES.map((l) => [
+      `${l === current ? "●" : " "} ${l}`,
+      `${LOCALE_NAMES[l].native}${LOCALE_NAMES[l].native === LOCALE_NAMES[l].english ? "" : `  ${LOCALE_NAMES[l].english}`}`,
+      l === current ? "ok" : undefined,
+    ]),
+  );
+  io.blank();
+  io.print((m) => m.lang.hint, "dim");
+}
+
+// ---------- help ----------
+
+const detailOf = (m: Messages, name: string): Detail | undefined => (m.detail as Record<string, Detail>)[name];
+
+function runHelp(commands: Command[], args: string[], io: IO) {
+  const name = args[0]?.toLowerCase();
+  if (!name) {
+    io.kv(
+      commands.map((c) => [
+        c.name + (c.args ? ` ${c.args}` : ""),
+        () => `${c.summary()}${c.aliases?.length ? `  (${c.aliases.join(", ")})` : ""}`,
+        "dim",
+      ]),
+    );
+    io.blank();
+    io.print((m) => m.help.keys, "dim");
+    io.print((m) => <span>{rich(m.help.more)}</span>, "dim");
+    return;
+  }
+  const cmd = commands.find((c) => c.name === name || c.aliases?.includes(name));
+  const detail = cmd && detailOf(tNow(), cmd.name);
+  if (!cmd || !detail) return io.print((m) => m.help.unknown(name), "err");
+
+  io.print(() => (
+    <span>
+      <span class="font-semibold text-foreground">{cmd.name}</span>
+      {cmd.args ? <span class="tone-info"> {cmd.args}</span> : null}
+      <span class="tone-dim">{"  "}— {cmd.summary()}</span>
+    </span>
+  ));
+  io.print((m) => detailOf(m, cmd.name)!.about);
+  if (cmd.aliases?.length) io.kv([[(m) => m.help.aliases, cmd.aliases.join(", "), "dim"]]);
+  io.blank();
+  io.print((m) => m.help.examples, "dim");
+  // Every language has the same number of examples and notes (a test checks).
+  io.kv(
+    detail.examples.map((_, i) => [
+      (m: Messages) => <span class="text-foreground">{detailOf(m, cmd.name)!.examples[i]![0]}</span>,
+      (m: Messages) => detailOf(m, cmd.name)!.examples[i]![1],
+      "dim",
+    ]),
+  );
+  for (const [i] of (detail.notes ?? []).entries()) {
+    if (i === 0) io.blank();
+    io.print((m) => `· ${detailOf(m, cmd.name)!.notes![i]}`, "dim");
+  }
+}
+
+// ---------- tour ----------
+
+type TourStep = keyof Messages["tour"]["steps"];
+
+const TOUR: Array<{ step: TourStep; run?: string }> = [
+  { step: "welcome" },
+  { step: "whoami", run: "whoami" },
+  { step: "probe", run: "probe" },
+  { step: "check", run: "check example.com" },
+  { step: "ping", run: "ping 10" },
+  { step: "tls", run: "tls" },
+  { step: "headers", run: "headers" },
+  { step: "finish" },
+];
+
+async function runTour(io: IO) {
+  for (const [i, { step, run }] of TOUR.entries()) {
+    if (i > 0) io.blank();
+    io.node(() => (
+      <div class="term-line border-s-2 border-border ps-3 whitespace-pre-wrap break-words">
+        <div class="tone-info font-semibold">{t().tour.step(i + 1, TOUR.length, t().tour.steps[step].title)}</div>
+        <div>{rich(t().tour.steps[step].body)}</div>
+      </div>
+    ));
+    if (run) {
+      await io.exec(run);
+      if (io.signal.aborted) return;
+    }
+    if (i === TOUR.length - 1) return;
+    if ((await io.waitKey()) === "quit") {
+      if (!io.signal.aborted) io.print((m) => <span>{rich(m.tour.ended)}</span>, "dim");
+      return;
+    }
+  }
+}
+
+// ---------- the table ----------
 
 export function createCommands(session: Session): Command[] {
   const commands: Command[] = [
     {
       name: "help",
-      summary: "list commands and shortcuts",
-      aliases: ["?"],
-      run: (_args, io) => {
-        io.kv(
-          commands.map((c) => [
-            c.name + (c.args ? ` ${c.args}` : ""),
-            `${c.summary}${c.aliases?.length ? `  (${c.aliases.join(", ")})` : ""}`,
-            "dim",
-          ]),
-        );
-        io.blank();
-        io.print("⌘K / Ctrl+K palette · ↑↓ history · Tab complete · Ctrl+C cancel · Ctrl+L clear", "dim");
-      },
+      args: "[command]",
+      summary: () => t().cmd.help,
+      aliases: ["?", "man"],
+      complete: () => commands.map((c) => c.name),
+      run: (args, io) => runHelp(commands, args, io),
+    },
+    {
+      name: "tour",
+      summary: () => t().cmd.tour,
+      aliases: ["tutorial", "guide"],
+      run: (_args, io) => runTour(io),
     },
     {
       name: "whoami",
-      summary: "your IP, location, network and edge, as Cloudflare sees them",
+      summary: () => t().cmd.whoami,
       aliases: ["ip"],
       run: (_args, io) => printConnection(io, session.connection()),
     },
     {
       name: "probe",
-      summary: "test IPv4 and IPv6 separately, compare with what the browser says",
+      summary: () => t().cmd.probe,
       aliases: ["leak"],
       run: (_args, io) => probe(session, io),
     },
     {
       name: "whois",
       args: "<ip|asn|domain>",
-      summary: "registry record over RDAP",
+      summary: () => t().cmd.whois,
       aliases: ["rdap"],
       run: (args, io) => whois(args, io),
     },
     {
+      name: "check",
+      args: "<url|host>",
+      summary: () => t().cmd.check,
+      aliases: ["down", "isup"],
+      run: (args, io) => runCheck(args, io),
+    },
+    {
+      name: "ping",
+      args: "[count]",
+      summary: () => t().cmd.ping,
+      run: (args, io) => runPing(args, io),
+    },
+    {
+      name: "tls",
+      summary: () => t().cmd.tls,
+      aliases: ["pq"],
+      run: (_args, io) => printTls(io, session.connection()),
+    },
+    {
+      name: "headers",
+      summary: () => t().cmd.headers,
+      aliases: ["proxy"],
+      run: (_args, io) => printHeaders(io, session.connection()),
+    },
+    {
+      name: "share",
+      args: "[1d|7d|30d]",
+      summary: () => t().cmd.share,
+      complete: () => ["1d", "7d", "30d"],
+      run: (args, io) => runShare(session, args, io),
+    },
+    {
+      name: "unshare",
+      args: "[id]",
+      summary: () => t().cmd.unshare,
+      complete: () => sharedReportIds(),
+      run: (args, io) => runUnshare(args, io),
+    },
+    {
       name: "country",
-      summary: "the country your IP is placed in, by name",
+      summary: () => t().cmd.country,
       run: (_args, io) => {
         const code = session.connection()?.location.country;
-        io.print(code ? `${flag(code)} ${countryName(code)} (${code})` : "unknown", code ? undefined : "warn");
+        if (!code) return io.print((m) => m.misc.unknown, "warn");
+        io.print(() => `${flag(code)} ${countryName(code, locale())} (${code})`);
       },
     },
     {
       name: "curl",
-      summary: "get your IP from a shell",
+      summary: () => t().cmd.curl,
       run: (_args, io) => {
         const origin = location.origin;
         io.kv([
-          ["plain", `curl ${origin}/ip`],
-          ["json", `curl ${origin}/api/ip`],
+          [(m) => m.misc.plain, `curl ${origin}/ip`],
+          [(m) => m.misc.json, `curl ${origin}/api/ip`],
         ]);
       },
     },
     {
       name: "copy",
-      summary: "copy your IP to the clipboard",
+      summary: () => t().cmd.copy,
       run: async (_args, io) => {
         const ip = session.connection()?.ip;
-        if (!ip) return io.print("nothing to copy", "warn");
+        if (!ip) return io.print((m) => m.misc.nothingToCopy, "warn");
         await navigator.clipboard.writeText(ip);
-        io.print(`copied ${ip}`, "ok");
+        io.print((m) => m.misc.copied(ip), "ok");
       },
     },
     {
       name: "theme",
       args: "[name|light|dark|system]",
-      summary: "editor colour themes: list, pick one, or set light/dark",
+      summary: () => t().cmd.theme,
       complete: () => [...FAMILIES.map(themeSlug), "light", "dark", "system", "pick"],
       run: (args, io) => runTheme(session, args, io),
     },
     {
+      name: "lang",
+      args: "[code]",
+      summary: () => t().cmd.lang,
+      aliases: ["language", "locale"],
+      complete: () => [...LOCALES],
+      run: (args, io) => runLang(args, io),
+    },
+    {
       name: "history",
-      summary: "commands run in this session",
+      summary: () => t().cmd.history,
       run: (_args, io) => {
         const h = session.history();
         h.forEach((cmd, i) => io.print(`${String(i + 1).padStart(4)}  ${cmd}`));
@@ -302,20 +468,23 @@ export function createCommands(session: Session): Command[] {
     },
     {
       name: "clear",
-      summary: "clear the screen",
+      summary: () => t().cmd.clear,
       aliases: ["cls"],
       run: () => session.clear(),
     },
     {
       name: "about",
-      summary: "what this is and where the data comes from",
+      summary: () => t().cmd.about,
       run: (_args, io) => {
-        io.print("clairvoyance · an IP and network toolbox that runs on Cloudflare Workers");
+        io.print((m) => m.about.title);
         io.kv([
-          ["you", "request.cf on the edge that answered: no geolocation database"],
-          ["ipv4/ipv6", "/cdn-cgi/trace on 1.0.0.1 and 2606:4700:4700::1111"],
-          ["whois", "RDAP, bootstrapped by rdap.org"],
-          ["stack", "AshlarJS + AshlarUI on Solid 2 · two Workers joined by a service binding"],
+          [(m) => m.about.you, (m) => m.about.youWhat],
+          ["ipv4/ipv6", (m) => m.about.probes],
+          ["whois", (m) => m.about.whois],
+          ["check", (m) => m.about.check],
+          ["ping", (m) => m.about.ping],
+          ["share", (m) => m.about.share],
+          [(m) => m.about.stack, (m) => m.about.stackWhat],
         ]);
       },
     },

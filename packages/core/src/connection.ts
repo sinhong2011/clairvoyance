@@ -21,6 +21,16 @@ export type EdgeProperties = {
   tlsVersion?: string;
   tlsCipher?: string;
   clientTcpRtt?: number;
+  clientQuicRtt?: number;
+  /** The key exchange the TLS handshake settled on, e.g. "X25519MLKEM768". */
+  tlsClientKeyExchangeGroup?: string;
+  tlsClientCiphersSha1?: string;
+  tlsClientExtensionsSha1?: string;
+  tlsClientHelloLength?: string | number;
+  /** Transport telemetry: the edge's latest estimate of the delivery rate to the client, in bytes/s. */
+  edgeL4?: { deliveryRate?: number };
+  /** Request header names in the order the client sent them. */
+  requestHeaderNames?: string[];
 };
 
 export type Connection = {
@@ -49,13 +59,67 @@ export type Connection = {
     tlsCipher: string | null;
     /** Round trip between the visitor and the edge, in ms, from the TCP handshake. Absent on QUIC. */
     tcpRtt: number | null;
+    /** The same over QUIC (HTTP/3). */
+    quicRtt: number | null;
+    /** The edge's estimate of how fast it can deliver to the visitor, in bits per second. */
+    deliveryRateBps: number | null;
   };
+  tls: {
+    keyExchange: string | null;
+    /** Whether the key exchange is post-quantum (ML-KEM hybrid). Null when the edge did not say. */
+    postQuantum: boolean | null;
+    /** Fingerprints of the ClientHello: which ciphers and extensions, in order. Same client build → same values. */
+    ciphersSha1: string | null;
+    extensionsSha1: string | null;
+    helloLength: number | null;
+  };
+  proxy: ProxyEvidence;
   client: {
     userAgent: string | null;
     acceptLanguage: string | null;
+    /** Header names in the order the client sent them, when the edge reports it. */
+    headerOrder: string[] | null;
   };
   observedAt: string;
 };
+
+/**
+ * Headers a proxy between the visitor and the edge leaves behind. Cloudflare
+ * appends the connecting address to X-Forwarded-For, so any other address in
+ * it was put there before the request reached the edge.
+ */
+export type ProxyEvidence = {
+  /** Addresses in X-Forwarded-For other than the one that connected. */
+  forwardedFor: string[];
+  via: string | null;
+  forwarded: string | null;
+  /** Other proxy-identifying headers, as [name, value]. */
+  other: Array<[string, string]>;
+};
+
+// Not X-Forwarded-Host: dev servers and the app's own reverse proxies add it.
+const PROXY_HEADERS = ["x-proxy-id", "proxy-connection", "x-bluecoat-via", "client-ip", "x-client-ip", "x-originating-ip"];
+
+export function proxyEvidence(headers: Headers, connectingIp: string): ProxyEvidence {
+  const forwardedFor = (headers.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s && s !== connectingIp);
+  return {
+    forwardedFor: [...new Set(forwardedFor)],
+    via: headers.get("via"),
+    forwarded: headers.get("forwarded"),
+    other: PROXY_HEADERS.flatMap((name) => {
+      const v = headers.get(name);
+      return v ? [[name, v] as [string, string]] : [];
+    }),
+  };
+}
+
+export const hasProxyEvidence = (p: ProxyEvidence) => p.forwardedFor.length > 0 || !!p.via || !!p.forwarded || p.other.length > 0;
+
+/** ML-KEM (and the earlier Kyber drafts) mark a post-quantum hybrid key exchange. */
+export const isPostQuantumGroup = (group: string) => /mlkem|kyber/i.test(group);
 
 const str = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v : null);
 const num = (v: unknown): number | null => {
@@ -102,10 +166,21 @@ export function describeConnection(request: Request, cf: EdgeProperties | undefi
       tlsVersion: str(cf?.tlsVersion),
       tlsCipher: str(cf?.tlsCipher),
       tcpRtt: num(cf?.clientTcpRtt) || null,
+      quicRtt: num(cf?.clientQuicRtt) || null,
+      deliveryRateBps: num(cf?.edgeL4?.deliveryRate) ? num(cf?.edgeL4?.deliveryRate)! * 8 : null,
     },
+    tls: {
+      keyExchange: str(cf?.tlsClientKeyExchangeGroup),
+      postQuantum: str(cf?.tlsClientKeyExchangeGroup) ? isPostQuantumGroup(cf!.tlsClientKeyExchangeGroup!) : null,
+      ciphersSha1: str(cf?.tlsClientCiphersSha1),
+      extensionsSha1: str(cf?.tlsClientExtensionsSha1),
+      helloLength: num(cf?.tlsClientHelloLength) || null,
+    },
+    proxy: proxyEvidence(h, ip),
     client: {
       userAgent: h.get("user-agent"),
       acceptLanguage: h.get("accept-language"),
+      headerOrder: Array.isArray(cf?.requestHeaderNames) ? cf.requestHeaderNames.filter((n) => typeof n === "string") : null,
     },
     observedAt: new Date().toISOString(),
   };

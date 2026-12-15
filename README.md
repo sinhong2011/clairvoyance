@@ -4,7 +4,7 @@ An IP and network toolbox with a terminal for a UI, on two Cloudflare Workers.
 
 ```
 apps/web       AshlarJS (Solid 2) + AshlarUI: the terminal page, server-rendered per request
-apps/api       Plain Worker: curl endpoint, RDAP whois, cron for dataset refresh (phase 2)
+apps/api       Plain Worker: RDAP whois, edge reachability check, WebSocket ping, shared reports (KV), cron (phase 2)
 packages/core  Shared, runtime-free logic: request.cf → Connection, input parsing, API types
 ```
 
@@ -13,8 +13,17 @@ browser ──► clairvoyance-web ──(service binding env.API)──► clai
             /           SSR, IP in the first paint (request.cf)
             /ip         plain-text IP for curl
             /api/ip     JSON, answered locally (keeps the request's own cf object)
-            /api/*      everything else, forwarded to the API Worker
+            /r/:id      a shared report, server-rendered read-only (noindex)
+            /api/*      everything else, forwarded to the API Worker:
+                          GET  /api/whois?q=           RDAP, summarised
+                          GET  /api/check?url=         fetch a site from the edge (rate limited)
+                          GET  /api/ws/ping            WebSocket echo for latency and jitter
+                          POST /api/report             save a report, 1/7/30 days (rate limited)
+                          GET|DELETE /api/report/:id   read it, or delete it with its token
 ```
+
+The API Worker's bindings: `REPORTS` (KV; each report has its own `expirationTtl`) and
+`LIMITS` (Rate Limiting, 20 requests a minute per IP, shared by check and report).
 
 ## Develop
 
@@ -43,9 +52,52 @@ Both use the `cf` CLI (`cf auth login` once). Custom domains go in each
 
 ## Terminal commands
 
-`help` · `whoami` · `probe` · `whois <ip|asn|domain>` · `country` · `curl` · `copy` ·
-`theme` · `history` · `clear` · `about` — plus ⌘K palette, ↑↓ history, Tab completion,
-Ctrl+C cancel, Ctrl+L clear.
+`help [command]` · `tour` · `whoami` · `probe` · `whois <ip|asn|domain>` · `check <url>` · `ping [n]` · `tls` ·
+`headers` · `share [1d|7d|30d]` · `unshare [id]` · `country` · `curl` · `copy` · `theme` ·
+`lang [code]` · `history` · `clear` · `about` — plus ⌘K palette, ↑↓ history, Tab completion, Ctrl+C cancel,
+Ctrl+L clear.
+
+`tour` runs the main commands one at a time with a short explanation of each result (Enter
+for the next step, Esc to stop). `help <command>` explains a command with examples; the texts
+live in each catalog's `detail` and `tour`.
+
+There is no page header: the window's title bar holds the name, the command palette and
+the light/dark toggle, and the status line holds language and theme.
+
+What the Cloudflare-specific ones read:
+
+- `tls`: `request.cf.tlsClientKeyExchangeGroup` (post-quantum when it is an ML-KEM hybrid
+  such as `X25519MLKEM768`), the ClientHello cipher and extension hashes, and its length. A
+  Chrome 131+ or Firefox 132+ that arrives with a classical group gets a warning: something
+  in the path may be re-encrypting. JA3/JA4 are Bot Management (Enterprise) only, so unused.
+- `headers`: the header order the client sent (`cf.requestHeaderNames`) and any proxy
+  headers (Via, Forwarded, extra X-Forwarded-For hops, X-Client-IP …).
+- `whoami` and the inspector also show `cf.clientQuicRtt` and the edge's passive bandwidth
+  estimate (`cf.edgeL4.deliveryRate`). No test traffic is sent for it.
+- `check`: the API Worker fetches the site from its colo (redirects followed by hand and each
+  hop re-checked, private and local targets refused) while the browser tries it too, then
+  says "up", "just you", "server failing", "blocked from Cloudflare" or "down for everyone".
+- `ping`: WebSocket round trips to the nearest edge with min/avg/max, jitter and loss, and a
+  sparkline. The echo runs in the Worker itself, not a Durable Object, because a Durable
+  Object lives in one place and would measure the distance to it instead.
+- `share`: stores a trimmed copy of the session (IP, location, probes, findings) for 1, 7 or
+  30 days and copies the `/r/:id` link. The delete token stays in this browser's
+  `localStorage` (`clairvoyance:reports`); `unshare` uses it.
+
+## Languages
+
+English, 繁體中文 (`zh-Hant`), 简体中文 (`zh-Hans`), 日本語 (`ja`) and 한국어 (`ko`). The server
+picks one per request: `?lang=` first, then the `lang` cookie, then `Accept-Language`
+(Taiwan, Hong Kong and Macau get Traditional Chinese). It renders in that language and puts it
+in `<html lang>`, which the browser starts from, so hydration matches. Switching (the header
+button in the status line, ⌘K → Language, or `lang ja`) sets the cookie and re-renders
+everything at once, terminal output included: commands print views that take the messages
+(`(m) => m.whois.usage`), and the terminal hands them the active language as it renders.
+
+Messages live in `apps/web/src/lib/i18n/`: `en.ts` defines every key, and the other
+catalogs are typed against it, so a missing key fails `pnpm typecheck`. Shared reports keep
+their findings in the language they were taken in. Command names, whois data and API error
+details that the client does not know stay in English.
 
 ## Themes
 

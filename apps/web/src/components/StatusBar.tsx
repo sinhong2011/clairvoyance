@@ -1,6 +1,8 @@
+import { LanguagesIcon, PaletteIcon } from "@ashlar-ui/ui/icons";
 import { cn } from "@ashlar-ui/ui/lib/utils";
 import type { Connection } from "@clairvoyance/core";
 import { createSignal, onSettled } from "solid-js";
+import { t } from "../lib/i18n";
 import type { ProbeState } from "../lib/probe";
 
 function Dot(props: { state: ProbeState; label: string }) {
@@ -12,8 +14,10 @@ function Dot(props: { state: ProbeState; label: string }) {
         : props.state.status === "running"
           ? "animate-pulse bg-info"
           : "bg-foreground/15";
-  const text = () =>
-    props.state.status === "ok" ? "up" : props.state.status === "fail" ? "down" : props.state.status === "running" ? "probing" : "unknown";
+  const text = () => {
+    const m = t().status;
+    return props.state.status === "ok" ? m.up : props.state.status === "fail" ? m.down : props.state.status === "running" ? m.probing : m.unknown;
+  };
   return (
     <span class="inline-flex items-center gap-1.5" title={`${props.label}: ${text()}`}>
       <span class={cn("size-1.5 rounded-full", tone())} aria-hidden="true" />
@@ -31,6 +35,10 @@ export function StatusBar(props: {
   busy: boolean;
   themeName: string;
   onThemeClick: () => void;
+  languageName: string;
+  /** EN, 繁, 日…: what fits on a phone. */
+  languageShort: string;
+  onLanguageClick: () => void;
 }) {
   // The clock only exists in the browser, so the server render and hydration agree.
   const [now, setNow] = createSignal<string | null>(null);
@@ -55,13 +63,24 @@ export function StatusBar(props: {
       </span>
       <button
         type="button"
-        onClick={() => props.onThemeClick()}
-        class="ms-auto rounded-sm px-1 transition-colors duration-instant hover:bg-fill-hover hover:text-foreground focus-key:focus-border sm:ms-0"
-        aria-label={`Color theme: ${props.themeName}. Change`}
+        onClick={() => props.onLanguageClick()}
+        class="ms-auto inline-flex items-center gap-1 rounded-sm px-1 transition-colors duration-instant hover:bg-fill-hover hover:text-foreground focus-key:focus-border sm:ms-0"
+        aria-label={t().chrome.language(props.languageName)}
       >
-        {props.themeName}
+        <LanguagesIcon size={11} aria-hidden="true" />
+        <span class="sm:hidden">{props.languageShort}</span>
+        <span class="hidden sm:inline">{props.languageName}</span>
       </button>
-      <span class="tabular-nums">{now() ?? "--:--:--"}</span>
+      <button
+        type="button"
+        onClick={() => props.onThemeClick()}
+        class="inline-flex items-center gap-1 rounded-sm px-1 transition-colors duration-instant hover:bg-fill-hover hover:text-foreground focus-key:focus-border"
+        aria-label={t().status.themeButton(props.themeName)}
+      >
+        <PaletteIcon size={11} aria-hidden="true" />
+        <span class="hidden sm:inline">{props.themeName}</span>
+      </button>
+      <span class="hidden tabular-nums sm:inline">{now() ?? "--:--:--"}</span>
     </div>
   );
 }

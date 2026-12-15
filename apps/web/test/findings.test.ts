@@ -21,8 +21,10 @@ const conn = (over: Partial<Connection["location"]> & { ip?: string } = {}): Con
     ...over,
   },
   network: { asn: 1, organization: "x" },
-  edge: { colo: "TPE", httpProtocol: null, tlsVersion: null, tlsCipher: null, tcpRtt: null },
-  client: { userAgent: null, acceptLanguage: null },
+  edge: { colo: "TPE", httpProtocol: null, tlsVersion: null, tlsCipher: null, tcpRtt: null, quicRtt: null, deliveryRateBps: null },
+  tls: { keyExchange: null, postQuantum: null, ciphersSha1: null, extensionsSha1: null, helloLength: null },
+  proxy: { forwardedFor: [], via: null, forwarded: null, other: [] },
+  client: { userAgent: null, acceptLanguage: null, headerOrder: null },
   observedAt: at.toISOString(),
 });
 

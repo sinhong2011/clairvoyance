@@ -1,9 +1,10 @@
 import { SegmentedControl } from "@ashlar-ui/ui/components/segmented-control";
 import { CheckIcon, CopyIcon } from "@ashlar-ui/ui/icons";
 import { cn } from "@ashlar-ui/ui/lib/utils";
-import type { Connection } from "@clairvoyance/core";
-import { createSignal, For, onSettled, Show } from "solid-js";
-import { countryName, flag } from "../lib/format";
+import { hasProxyEvidence, type Connection } from "@clairvoyance/core";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { countryName, flag, formatBps } from "../lib/format";
+import { errorText, locale, t } from "../lib/i18n";
 import type { BrowserInfo, ProbeState } from "../lib/probe";
 
 type Row = { label: string; value: string | null; hint?: string; tone?: "ok" | "warn" | "err" | "dim" };
@@ -16,10 +17,16 @@ export function Inspector(props: {
   connection: Connection | null;
   v4: ProbeState;
   v6: ProbeState;
-  browser: BrowserInfo | null;
+  /** Partial for a shared report, which keeps only some browser fields. */
+  browser: Partial<BrowserInfo> | null;
   class?: string;
 }) {
   const [view, setView] = createSignal<"fields" | "json">("fields");
+  // New objects only when the language changes, not on every render.
+  const viewOptions = createMemo(() => [
+    { value: "fields" as const, label: t().inspector.fields },
+    { value: "json" as const, label: "JSON" },
+  ]);
   // Country names come from Intl, which can differ between the edge and the
   // browser, so they appear once hydrated and the first render matches.
   const [mounted, setMounted] = createSignal(false);
@@ -27,62 +34,90 @@ export function Inspector(props: {
     setMounted(true);
   });
 
-  const probeRow = (label: string, p: ProbeState): Row => {
-    if (p.status === "ok") return { label, value: p.trace.ip, hint: `${flag(p.trace.loc)} ${p.trace.colo ?? ""} · ${p.trace.ms}ms`, tone: "ok" };
-    if (p.status === "fail") return { label, value: null, hint: p.error === "unreachable" ? "no route" : p.error, tone: "dim" };
-    return { label, value: null, hint: p.status === "running" ? "probing…" : "not probed", tone: "dim" };
-  };
-
   const sections = (): Array<{ title: string; rows: Row[] }> => {
+    const m = t();
+    const i = m.inspector;
+    const probeRow = (label: string, p: ProbeState): Row => {
+      if (p.status === "ok") return { label, value: p.trace.ip, hint: `${flag(p.trace.loc)} ${p.trace.colo ?? ""} · ${p.trace.ms}ms`, tone: "ok" };
+      if (p.status === "fail") return { label, value: null, hint: p.error === "unreachable" ? m.errors.noRoute : errorText(p.error, m), tone: "dim" };
+      return { label, value: null, hint: p.status === "running" ? i.probing : i.notProbed, tone: "dim" };
+    };
     const c = props.connection;
     const loc = c?.location;
     const country = loc?.country ?? null;
     return [
       {
-        title: "Identity",
+        title: i.identity,
         rows: [
-          { label: "Address", value: c?.ip || null, hint: c?.family ? `IPv${c.family}` : undefined },
+          { label: i.address, value: c?.ip || null, hint: c?.family ? `IPv${c.family}` : undefined },
           probeRow("IPv4", props.v4),
           probeRow("IPv6", props.v6),
         ],
       },
       {
-        title: "Location",
+        title: i.location,
         rows: [
-          { label: "Country", value: country ? `${flag(country)} ${mounted() ? countryName(country) : country}` : null },
-          { label: "Region", value: loc?.region ?? null },
-          { label: "City", value: loc?.city ?? null, hint: loc?.postalCode ?? undefined },
+          { label: i.country, value: country ? `${flag(country)} ${mounted() ? countryName(country, locale()) : country}` : null },
+          { label: i.region, value: loc?.region ?? null },
+          { label: i.city, value: loc?.city ?? null, hint: loc?.postalCode ?? undefined },
           {
-            label: "Coords",
+            label: i.coords,
             value: loc?.latitude != null && loc?.longitude != null ? `${loc.latitude.toFixed(3)}, ${loc.longitude.toFixed(3)}` : null,
           },
-          { label: "Time zone", value: loc?.timezone ?? null },
+          { label: i.timezone, value: loc?.timezone ?? null },
         ],
       },
       {
-        title: "Network",
+        title: i.network,
         rows: [
-          { label: "ASN", value: c?.network.asn ? `AS${c.network.asn}` : null },
-          { label: "Operator", value: c?.network.organization ?? null },
+          { label: i.asn, value: c?.network.asn ? `AS${c.network.asn}` : null },
+          { label: i.operator, value: c?.network.organization ?? null },
         ],
       },
       {
-        title: "Edge",
+        title: i.edge,
         rows: [
-          { label: "Data centre", value: c?.edge.colo ?? null },
-          { label: "Protocol", value: c?.edge.httpProtocol ?? null },
+          { label: i.dataCentre, value: c?.edge.colo ?? null },
+          { label: i.protocol, value: c?.edge.httpProtocol ?? null },
           { label: "TLS", value: c?.edge.tlsVersion ?? null, hint: c?.edge.tlsCipher ?? undefined },
-          { label: "TCP RTT", value: c?.edge.tcpRtt != null ? `${c.edge.tcpRtt} ms` : null, hint: c?.edge.tcpRtt == null ? "QUIC or local" : undefined },
+          {
+            label: i.rtt,
+            value: c?.edge.tcpRtt != null ? `${c.edge.tcpRtt} ms` : c?.edge.quicRtt != null ? `${c.edge.quicRtt} ms` : null,
+            hint: c?.edge.tcpRtt != null ? "TCP" : c?.edge.quicRtt != null ? "QUIC" : i.notMeasured,
+          },
+          {
+            label: i.link,
+            value: c?.edge.deliveryRateBps ? `~${formatBps(c.edge.deliveryRateBps)}` : null,
+            hint: c?.edge.deliveryRateBps ? i.edgeEstimate : i.notReported,
+          },
         ],
       },
       {
-        title: "Browser",
+        title: i.security,
         rows: [
-          { label: "Time zone", value: props.browser?.timezone ?? null },
-          { label: "Languages", value: props.browser?.languages.join(", ") || null },
-          { label: "Platform", value: props.browser?.platform ?? null },
-          { label: "Screen", value: props.browser?.screen ?? null },
-          { label: "GPC", value: props.browser ? (props.browser.gpc ? "on" : "off") : null },
+          {
+            label: i.keyExchange,
+            value: c?.tls?.keyExchange ?? null,
+            hint: c?.tls?.postQuantum ? i.postQuantum : c?.tls?.postQuantum === false ? i.classical : i.notReported,
+            tone: c?.tls?.postQuantum ? "ok" : c?.tls?.postQuantum === false ? "warn" : undefined,
+          },
+          { label: i.fingerprint, value: c?.tls?.ciphersSha1 ?? null, hint: c?.tls?.extensionsSha1 ? `ext ${c.tls.extensionsSha1}` : undefined },
+          {
+            label: i.proxy,
+            value: c ? (c.proxy && hasProxyEvidence(c.proxy) ? i.headersFound : i.noneSeen) : null,
+            hint: c?.proxy?.via ?? (c?.proxy?.forwardedFor.length ? `XFF ${c.proxy.forwardedFor.join(", ")}` : undefined),
+            tone: c?.proxy && hasProxyEvidence(c.proxy) ? "warn" : undefined,
+          },
+        ],
+      },
+      {
+        title: i.browser,
+        rows: [
+          { label: i.timezone, value: props.browser?.timezone ?? null },
+          { label: i.languages, value: props.browser?.languages?.join(", ") || null },
+          { label: i.platform, value: props.browser?.platform ?? null },
+          { label: i.screen, value: props.browser?.screen ?? null },
+          { label: "GPC", value: props.browser?.gpc === undefined ? null : props.browser.gpc ? i.on : i.off },
         ],
       },
     ];
@@ -100,18 +135,15 @@ export function Inspector(props: {
     );
 
   return (
-    <aside class={cn("flex min-h-0 flex-col bg-background", props.class)} aria-label="Inspector">
+    <aside class={cn("flex min-h-0 flex-col bg-background", props.class)} aria-label={t().inspector.title}>
       <div class="flex h-10 shrink-0 items-center justify-between border-b border-border-subtle px-3">
-        <span class="text-ui-sm font-medium">Inspector</span>
+        <span class="text-ui-sm font-medium">{t().inspector.title}</span>
         <SegmentedControl
           size="xs"
-          ariaLabel="Inspector view"
+          ariaLabel={t().inspector.view}
           value={view()}
           onChange={(v) => setView(v)}
-          options={[
-            { value: "fields", label: "Fields" },
-            { value: "json", label: "JSON" },
-          ]}
+          options={viewOptions()}
         />
       </div>
       <div class="min-h-0 flex-1 overflow-y-auto">
@@ -152,7 +184,7 @@ function InspectorRow(props: { row: Row }) {
     dim: "text-muted-foreground",
   };
   return (
-    <div class="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-2 py-0.5">
+    <div class="grid grid-cols-[6.5rem_minmax(0,1fr)] items-start gap-2 py-0.5">
       <dt class="truncate pt-0.5 text-ui-xs text-muted-foreground">{props.row.label}</dt>
       <dd class="min-w-0">
         <Show
@@ -163,7 +195,7 @@ function InspectorRow(props: { row: Row }) {
             <button
               type="button"
               onClick={copy}
-              aria-label={`Copy ${props.row.label}: ${value()}`}
+              aria-label={t().inspector.copy(props.row.label, value())}
               class="group/value flex w-full min-w-0 items-start gap-1.5 rounded-inner px-1.5 py-0.5 text-start transition-colors duration-instant hover:bg-fill-hover focus-key:focus-border"
             >
               <span class="min-w-0 flex-1">

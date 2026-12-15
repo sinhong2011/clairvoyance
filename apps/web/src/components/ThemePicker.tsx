@@ -2,6 +2,7 @@ import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, C
 import { CheckIcon } from "@ashlar-ui/ui/icons";
 import { createEffect, For, onSettled, Show } from "solid-js";
 import type { Appearance } from "../lib/appearance";
+import { t } from "../lib/i18n";
 import { FAMILIES, swatch, type Family } from "../lib/themes";
 
 /** Five dots from the theme's palette: background, text, accent, green, red. */
@@ -14,7 +15,10 @@ export function Swatches(props: { family: Family; class?: string }) {
   );
 }
 
-const modes = (f: Family) => (f.variants.length === 0 ? "light · dark" : f.variants.map((v) => (v.dark ? "dark" : "light")).join(" · "));
+const modes = (f: Family) => {
+  const m = t().themes;
+  return f.variants.length === 0 ? `${m.light} · ${m.dark}` : f.variants.map((v) => (v.dark ? m.dark : m.light)).join(" · ");
+};
 
 /** Highlighting a theme previews it, like an editor's theme picker. */
 function LivePreview(props: { appearance: Appearance }) {
@@ -48,15 +52,15 @@ export function ThemePicker(props: { open: boolean; onOpenChange: (open: boolean
         if (!open) props.appearance.endPreview();
         props.onOpenChange(open);
       }}
-      title="Color theme"
+      title={t().themes.title}
       class="bg-popover"
       commandProps={{ loop: true }}
     >
-      <CommandInput placeholder="Select color theme (↑↓ to preview)" />
+      <CommandInput placeholder={t().themes.placeholder} />
       <LivePreview appearance={props.appearance} />
       <CommandList class="max-h-[min(26rem,60vh)]">
-        <CommandEmpty>No theme matches.</CommandEmpty>
-        <CommandGroup heading="Editor & IDE themes">
+        <CommandEmpty>{t().themes.empty}</CommandEmpty>
+        <CommandGroup heading={t().themes.heading}>
           <For each={FAMILIES}>
             {(family) => (
               <CommandItem

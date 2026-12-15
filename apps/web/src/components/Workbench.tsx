@@ -10,14 +10,17 @@ import {
 import { Kbd } from "@ashlar-ui/ui/components/kbd";
 import { ThemeToggle, useTheme } from "@ashlar-ui/ui/components/theme-toggle";
 import { WindowFrame, WindowFrameActions, WindowFrameBar, WindowFrameBody, WindowFrameTitle } from "@ashlar-ui/ui/components/window-frame";
-import { PaletteIcon, SearchIcon, TerminalIcon } from "@ashlar-ui/ui/icons";
+import { LanguagesIcon, PaletteIcon, SearchIcon, TerminalIcon } from "@ashlar-ui/ui/icons";
 import type { Connection } from "@clairvoyance/core";
 import { createSignal, For, onSettled, Show } from "solid-js";
 import { createAppearance } from "../lib/appearance";
 import { createCommands } from "../lib/commands";
+import { adoptLocaleFromUrl, LOCALE_NAMES, locale, t } from "../lib/i18n";
+import { rich } from "../lib/i18n/rich";
 import type { BrowserInfo, ProbeState } from "../lib/probe";
 import { createTerminal, type PromptParts } from "../lib/terminal";
 import { Inspector } from "./Inspector";
+import { LanguagePicker } from "./LanguagePicker";
 import { StatusBar } from "./StatusBar";
 import { TerminalPane } from "./TerminalPane";
 import { ThemePicker } from "./ThemePicker";
@@ -32,12 +35,17 @@ export function Workbench(props: { connection: Connection | null }) {
   const [browser, setBrowser] = createSignal<BrowserInfo | null>(null);
   const [paletteOpen, setPaletteOpen] = createSignal(false);
   const [themesOpen, setThemesOpen] = createSignal(false);
+  const [languagesOpen, setLanguagesOpen] = createSignal(false);
   const theme = useTheme();
   const appearance = createAppearance();
   const openThemePicker = () => {
     setPaletteOpen(false);
     // Let the command palette close first, so focus returns to the right place.
     requestAnimationFrame(() => setThemesOpen(true));
+  };
+  const openLanguagePicker = () => {
+    setPaletteOpen(false);
+    requestAnimationFrame(() => setLanguagesOpen(true));
   };
   let input: HTMLInputElement | undefined;
 
@@ -68,13 +76,11 @@ export function Workbench(props: { connection: Connection | null }) {
     boot: ({ io, run }) => {
       io.print(() => (
         <span>
-          <span class="tone-prompt font-semibold">◉ clairvoyance</span> <span class="tone-dim">v0.0 · see your connection the way the network does</span>
+          <span class="tone-prompt font-semibold">◉ clairvoyance</span> <span class="tone-dim">v0.0 · {t().chrome.tagline}</span>
         </span>
       ));
       io.print(() => (
-        <span class="tone-dim">
-          type <span class="text-foreground">help</span>, or press <span class="text-foreground">⌘K</span> for the palette
-        </span>
+        <span class="tone-dim">{rich(t().chrome.bootHint)}</span>
       ));
       // Printed in the server render, so the IP is on screen before any script runs.
       void run("whoami");
@@ -96,6 +102,7 @@ export function Workbench(props: { connection: Connection | null }) {
   };
 
   onSettled(() => {
+    adoptLocaleFromUrl();
     focusInput();
     // The browser-only checks start as soon as the page is interactive.
     void terminal.run("probe");
@@ -119,47 +126,31 @@ export function Workbench(props: { connection: Connection | null }) {
 
   return (
     <div class="canvas flex min-h-svh flex-col">
-      <header class="flex h-12 shrink-0 items-center gap-3 border-b border-border-subtle bg-background/80 px-3 backdrop-blur-md sm:px-4">
-        <a href="/" class="flex items-center gap-2 text-ui font-semibold">
-          <img src="/favicon.svg" alt="" class="size-5 rounded-[5px]" />
-          clairvoyance
-        </a>
-        <span class="hidden text-ui-sm text-muted-foreground sm:inline">/</span>
-        <span class="hidden text-ui-sm text-muted-foreground sm:inline">session</span>
-        <div class="ms-auto flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setPaletteOpen(true)}
-            class="flex h-7 items-center gap-2 rounded-control-md bg-secondary px-2 text-ui-sm text-muted-foreground transition-colors duration-instant hover:bg-fill-hover hover:text-foreground focus-key:focus-border sm:w-56"
-          >
-            <SearchIcon size={14} />
-            <span class="hidden sm:inline">Run a command…</span>
-            <Kbd keys={["mod", "K"]} size="sm" class="ms-auto hidden sm:inline-flex" />
-          </button>
-          <button
-            type="button"
-            onClick={openThemePicker}
-            aria-label={`Color theme: ${appearance.current().name}`}
-            class="flex h-7 items-center gap-1.5 rounded-lg px-2 text-ui-sm text-muted-foreground transition-colors duration-instant hover:bg-secondary hover:text-foreground focus-key:focus-border"
-          >
-            <PaletteIcon size={15} />
-            <span class="hidden md:inline">{appearance.current().name}</span>
-          </button>
-          {/* A theme with a single variant decides light or dark itself. */}
-          <Show when={appearance.current().variants.length !== 1}>
-            <ThemeToggle variant="ghost" />
-          </Show>
-        </div>
-      </header>
-
       <main class="flex min-h-0 flex-1 flex-col p-2 sm:p-6 lg:p-8">
-        <WindowFrame class="mx-auto flex h-[calc(100svh-4rem)] max-h-[60rem] min-h-[34rem] w-full max-w-7xl sm:h-[calc(100svh-6rem)] lg:h-[calc(100svh-7rem)]">
+        <WindowFrame class="mx-auto flex h-[calc(100svh-3rem)] max-h-[60rem] min-h-[34rem] w-full max-w-7xl sm:h-[calc(100svh-5rem)] lg:h-[calc(100svh-6rem)]">
+          {/* The window's own bar holds what a page header would: name, command palette, light/dark. */}
           <WindowFrameBar>
-            <WindowFrameTitle align="center">
-              {prompt().user}@{prompt().host} — clairvoyance
+            <WindowFrameTitle align="center" class="flex items-center gap-1.5">
+              <img src="/favicon.svg" alt="" class="size-3.5 shrink-0 rounded-[3px]" />
+              <span class="truncate">
+                {prompt().user}@{prompt().host} — clairvoyance
+              </span>
             </WindowFrameTitle>
-            <WindowFrameActions class="gap-2 text-muted-foreground">
-              <TerminalIcon size={14} aria-hidden="true" />
+            <WindowFrameActions class="gap-1">
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                aria-label={t().chrome.runCommand}
+                class="flex h-6 items-center gap-1.5 rounded-md px-1.5 text-ui-xs text-muted-foreground transition-colors duration-instant hover:bg-fill-hover hover:text-foreground focus-key:focus-border"
+              >
+                <SearchIcon size={13} />
+                <span class="hidden lg:inline">{t().chrome.runCommand}</span>
+                <Kbd keys={["mod", "K"]} size="sm" class="hidden sm:inline-flex" />
+              </button>
+              {/* A theme with a single variant decides light or dark itself. */}
+              <Show when={appearance.current().variants.length !== 1}>
+                <ThemeToggle variant="ghost" iconSize={14} class="size-6 rounded-md" />
+              </Show>
             </WindowFrameActions>
           </WindowFrameBar>
           <WindowFrameBody class="flex flex-col">
@@ -180,32 +171,44 @@ export function Workbench(props: { connection: Connection | null }) {
               busy={terminal.busy()}
               themeName={appearance.current().name}
               onThemeClick={openThemePicker}
+              languageName={LOCALE_NAMES[locale()].native}
+              languageShort={LOCALE_NAMES[locale()].short}
+              onLanguageClick={openLanguagePicker}
             />
           </WindowFrameBody>
         </WindowFrame>
         <p class="mx-auto mt-3 max-w-7xl px-1 text-center text-ui-xs text-muted-foreground">
-          Your details come from the Cloudflare edge that answered this request. Nothing is stored.
+          {t().chrome.footer}
         </p>
       </main>
 
-      <CommandDialog open={paletteOpen()} onOpenChange={setPaletteOpen} title="Commands" class="bg-popover">
-        <CommandInput placeholder="Type a command…" />
+      <CommandDialog open={paletteOpen()} onOpenChange={setPaletteOpen} title={t().palette.title} class="bg-popover">
+        <CommandInput placeholder={t().palette.placeholder} />
         <CommandList>
-          <CommandEmpty>No command matches.</CommandEmpty>
-          <CommandGroup heading="Appearance">
-            <CommandItem value="color theme" keywords={["theme", "colour", "dark", "light", "editor"]} onSelect={openThemePicker}>
+          <CommandEmpty>{t().palette.empty}</CommandEmpty>
+          <CommandGroup heading={t().palette.appearance}>
+            <CommandItem
+              value="color theme"
+              keywords={["theme", "colour", "dark", "light", "editor", t().palette.colorTheme]}
+              onSelect={openThemePicker}
+            >
               <PaletteIcon />
-              <span>Color theme…</span>
+              <span>{t().palette.colorTheme}</span>
               <span class="truncate text-muted-foreground">{appearance.current().name}</span>
             </CommandItem>
+            <CommandItem value="language" keywords={["lang", "locale", "i18n", t().palette.language]} onSelect={openLanguagePicker}>
+              <LanguagesIcon />
+              <span>{t().palette.language}</span>
+              <span class="truncate text-muted-foreground">{LOCALE_NAMES[locale()].native}</span>
+            </CommandItem>
           </CommandGroup>
-          <CommandGroup heading="Commands">
+          <CommandGroup heading={t().palette.commands}>
             <For each={commands}>
               {(cmd) => (
                 <CommandItem value={cmd.name} keywords={cmd.aliases ?? []} onSelect={() => runFromPalette(cmd.name)}>
                   <TerminalIcon />
                   <span class="font-mono">{cmd.name}</span>
-                  <span class="truncate text-muted-foreground">{cmd.summary}</span>
+                  <span class="truncate text-muted-foreground">{cmd.summary()}</span>
                   {cmd.args ? <CommandShortcut class="font-mono tracking-normal">{cmd.args}</CommandShortcut> : null}
                 </CommandItem>
               )}
@@ -221,6 +224,14 @@ export function Workbench(props: { connection: Connection | null }) {
           if (!open) requestAnimationFrame(focusInput);
         }}
         appearance={appearance}
+      />
+
+      <LanguagePicker
+        open={languagesOpen()}
+        onOpenChange={(open) => {
+          setLanguagesOpen(open);
+          if (!open) requestAnimationFrame(focusInput);
+        }}
       />
     </div>
   );
