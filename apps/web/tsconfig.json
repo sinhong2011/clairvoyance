@@ -1,0 +1,37 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "preserve",
+    "jsxImportSource": "@solidjs/web",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [
+      "vite-plus/client",
+      "node"
+    ],
+    "paths": {
+      "@ashlar-ui/tokens/*": [
+        "./.ashlar-ui/packages/tokens/*"
+      ],
+      "@ashlar-ui/core/*": [
+        "./.ashlar-ui/packages/core/src/*"
+      ],
+      "@ashlar-ui/ui/*": [
+        "./.ashlar-ui/packages/ui/src/*"
+      ]
+    }
+  },
+  "include": [
+    "src",
+    "file-routes.d.ts",
+    "*.config.ts",
+    "ashlar-ui.ts",
+    "scripts",
+    ".cloudflare/types",
+    "test"
+  ]
+}

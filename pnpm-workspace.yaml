@@ -1,0 +1,16 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Vite+ replaces vite and vitest in the whole tree with its own core,
+# so the Cloudflare and Solid plugins share one Vite instance with `vp`.
+overrides:
+  vite@*: npm:@voidzero-dev/vite-plus-core@8.4.2000
+  vitest@*: 5.1.2
+
+allowBuilds:
+  esbuild: true
+  workerd: true # Cloudflare's local runtime
+
+minimumReleaseAgeExclude:
+  - ashlarjs@0.1.1

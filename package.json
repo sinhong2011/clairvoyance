@@ -1,0 +1,18 @@
+{
+  "name": "clairvoyance",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.7.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @clairvoyance/api --filter @clairvoyance/web dev",
+    "dev:api": "pnpm --filter @clairvoyance/api dev",
+    "dev:web": "pnpm --filter @clairvoyance/web dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "deploy": "pnpm --filter @clairvoyance/api deploy && pnpm --filter @clairvoyance/web deploy"
+  }
+}

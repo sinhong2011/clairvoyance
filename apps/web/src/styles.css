@@ -1,0 +1,84 @@
+@import "@ashlar-ui/tokens/styles/globals.css";
+@import "@fontsource-variable/inter/opsz.css";
+@import "@fontsource-variable/geist-mono/wght.css";
+@source "../.ashlar-ui/packages/ui/src";
+
+/*
+ * clairvoyance: a terminal on a design canvas. Every colour is an AshlarUI token;
+ * the terminal roles below only name which token each kind of output uses.
+ */
+:root {
+  --term-prompt: var(--success-text);
+  --term-ok: var(--success-text);
+  --term-warn: var(--warning-text);
+  --term-err: var(--destructive-text);
+  --term-info: var(--info-text);
+  --term-dim: var(--muted-foreground);
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--shell);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The canvas: a dot grid, like a design tool's artboard space. */
+.canvas {
+  background-color: var(--shell);
+  background-image: radial-gradient(color-mix(in oklab, var(--foreground) 14%, transparent) 0.8px, transparent 1px);
+  background-size: 16px 16px;
+  background-position: -8px -8px;
+}
+
+.term {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  font-variant-ligatures: none;
+  tab-size: 4;
+}
+
+.term ::selection {
+  background: color-mix(in oklab, var(--term-prompt) 28%, transparent);
+}
+
+.term-input {
+  caret-color: var(--term-prompt);
+  caret-shape: block;
+}
+
+.tone-ok { color: var(--term-ok); }
+.tone-warn { color: var(--term-warn); }
+.tone-err { color: var(--term-err); }
+.tone-info { color: var(--term-info); }
+.tone-dim { color: var(--term-dim); }
+.tone-prompt { color: var(--term-prompt); }
+
+/* A line that has just been printed rises into place. */
+@keyframes term-line-in {
+  from { opacity: 0; transform: translateY(2px); }
+}
+.term-line {
+  animation: term-line-in 160ms var(--ease-ash, ease-out);
+}
+
+.term-spinner::before {
+  content: "⠋";
+  display: inline-block;
+  animation: term-braille 0.8s steps(1) infinite;
+}
+@keyframes term-braille {
+  0% { content: "⠋"; } 12.5% { content: "⠙"; } 25% { content: "⠹"; } 37.5% { content: "⠸"; }
+  50% { content: "⠼"; } 62.5% { content: "⠴"; } 75% { content: "⠦"; } 87.5% { content: "⠧"; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .term-line { animation: none; }
+  .term-spinner::before { animation: none; content: "…"; }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "@clairvoyance/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "cf dev",
+    "build": "cf build",
+    "deploy": "cf deploy",
+    "test": "vp test run",
+    "typecheck": "cf workers types && tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@clairvoyance/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.3",
+    "@cloudflare/vitest-plugin": "^1.8.3",
+    "cf": "^1.0.0",
+    "typescript": "^7.0.2",
+    "vite-plus": "^1.10.0"
+  }
+}
