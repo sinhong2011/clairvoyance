@@ -215,7 +215,8 @@ body {
  * command line is never smaller than that there; long tables scroll sideways.
  */
 @media (pointer: coarse) {
-  .term-input {
+  .term-input,
+  .term-ghost {
     font-size: max(16px, var(--term-size));
   }
 }

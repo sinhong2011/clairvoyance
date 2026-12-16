@@ -222,7 +222,7 @@ export function TerminalPane(props: { terminal: Terminal; prompt: PromptParts; r
               {(s) => (
                 <div
                   aria-hidden="true"
-                  class="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre select-none"
+                  class="term-ghost pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre select-none"
                 >
                   <span class="invisible">{props.terminal.draft()}</span>
                   <span class="tone-dim opacity-55">{s().suffix}</span>
