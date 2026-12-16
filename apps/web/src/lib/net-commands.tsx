@@ -24,10 +24,10 @@ import {
 } from "./speed";
 import type { IO } from "./terminal";
 
-const Spinner = () => <span class="term-spinner tone-info" />;
+export const Spinner = () => <span class="term-spinner tone-info" />;
 
 /** The ✓/✗/spinner column of a block's first line. */
-function Status(props: { state: "run" | "ok" | "fail" }) {
+export function Status(props: { state: "run" | "ok" | "fail" }) {
   return (
     <span class="w-3 shrink-0 text-center">
       {props.state === "run" ? <Spinner /> : props.state === "ok" ? <span class="tone-ok">✓</span> : <span class="tone-err">✗</span>}
