@@ -50,6 +50,11 @@ pnpm deploy      # api first (the web Worker binds to it), then web
 Both use the `cf` CLI (`cf auth login` once). Custom domains go in each
 `cloudflare.config.ts` (`domains: [...]`).
 
+CI (`.github/workflows/ci.yml`) builds, typechecks, tests and dry-run deploys every
+pull request, and deploys every push to `main`. It needs two repository secrets:
+`CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (the "Edit Cloudflare Workers"
+token template).
+
 ## Terminal commands
 
 `help [command]` · `tour` · `whoami` · `probe` · `whois <ip|asn|domain>` · `check <url>` · `ping [n]` · `tls` ·
