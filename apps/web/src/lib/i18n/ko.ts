@@ -593,6 +593,7 @@ export const ko: Messages = {
     label: "speed",
     via: (host, colo) => `${host}${colo ? ` · 엣지 ${colo}` : ""}`,
     quick: "빠른 테스트",
+    cmds: "명령",
     latency: "지연",
     jitter: "지터",
     download: "다운로드",

@@ -591,6 +591,7 @@ export const zhHant: Messages = {
     label: "speed",
     via: (host, colo) => `${host}${colo ? ` · 邊緣節點 ${colo}` : ""}`,
     quick: "快速",
+    cmds: "指令",
     latency: "延遲",
     jitter: "抖動",
     download: "下載",

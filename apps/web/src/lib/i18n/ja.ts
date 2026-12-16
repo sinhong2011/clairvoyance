@@ -594,6 +594,7 @@ export const ja: Messages = {
     label: "speed",
     via: (host, colo) => `${host}${colo ? ` · エッジ ${colo}` : ""}`,
     quick: "クイック",
+    cmds: "コマンド",
     latency: "遅延",
     jitter: "ジッター",
     download: "ダウンロード",

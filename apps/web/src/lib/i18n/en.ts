@@ -607,6 +607,7 @@ export const en = {
     label: "speed",
     via: (host: string, colo: string | null) => `${host}${colo ? ` · edge ${colo}` : ""}`,
     quick: "quick",
+    cmds: "Cmds",
     latency: "latency",
     jitter: "jitter",
     download: "download",

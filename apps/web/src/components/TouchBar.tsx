@@ -57,7 +57,7 @@ export function TouchBar(props: { terminal: Terminal; focusInput: (force?: boole
       aria-label={p.label}
       title={p.label}
       class={cn(
-        "flex h-9 min-w-10 shrink-0 items-center justify-center rounded-md bg-secondary px-2.5 text-ui-sm text-foreground transition-colors duration-instant active:bg-fill-strong disabled:opacity-40",
+        "flex h-9 min-w-9 shrink-0 items-center justify-center rounded-md bg-secondary px-2 text-ui-sm text-foreground transition-colors duration-instant active:bg-fill-strong disabled:opacity-40",
         p.class,
       )}
     >
@@ -92,12 +92,14 @@ export function TouchBar(props: { terminal: Terminal; focusInput: (force?: boole
           type="button"
           onPointerDown={hold}
           onClick={() => setSheetOpen(true)}
+          aria-label={t().mobile.quick}
+          title={t().mobile.quick}
           aria-haspopup="dialog"
           aria-expanded={sheetOpen() ? "true" : "false"}
-          class="ms-auto flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-secondary/60 px-3 text-ui-sm text-foreground transition-colors duration-instant active:bg-fill-active"
+          class="ms-auto flex h-9 min-w-0 shrink-0 items-center gap-1.5 rounded-full border border-border bg-secondary/60 px-2.5 text-ui-sm text-foreground transition-colors duration-instant active:bg-fill-active"
         >
           <span aria-hidden="true">⌘</span>
-          <span>{t().mobile.quick}</span>
+          <span class="truncate">{t().mobile.cmds}</span>
         </button>
       </div>
 
