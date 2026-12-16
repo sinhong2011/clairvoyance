@@ -1,0 +1,55 @@
+name: CI
+
+# Pull requests: typecheck, test, build, and a dry-run deploy of both Workers.
+# Pushes to main: the same checks, then deploy what was just built.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request cancels the older run; deploys on main queue
+# instead, so one never stops halfway through.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Check and deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CF_SEND_TELEMETRY: "false"
+    steps:
+      - uses: actions/checkout@v7
+
+      # pnpm from packageManager, Node 24, and a frozen install (which also
+      # fetches the pinned AshlarUI sources in apps/web's postinstall).
+      - uses: pnpm/setup@v3
+        with:
+          runtime: node@24
+          cache: true
+          require-lockfile: true
+
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+      - name: Dry-run deploy
+        run: |
+          pnpm --filter @clairvoyance/api exec cf deploy --prebuilt --dry-run
+          pnpm --filter @clairvoyance/web exec cf deploy --prebuilt --dry-run
+
+      # The web Worker binds to the API Worker, so the API goes first.
+      - name: Deploy
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          pnpm --filter @clairvoyance/api exec cf deploy --prebuilt
+          pnpm --filter @clairvoyance/web exec cf deploy --prebuilt
