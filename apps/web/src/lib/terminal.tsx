@@ -16,6 +16,14 @@ export type Tone = "ok" | "warn" | "err" | "info" | "dim" | "prompt";
 
 export type Line = { id: number; view: () => JSX.Element };
 
+export type Block = {
+  id: number;
+  command: string | null;
+  prompt: PromptParts | null;
+  suffix?: string;
+  lines: Line[];
+};
+
 /**
  * What a command prints: text, or a view that builds JSX. Commands run in
  * event handlers, outside any reactive owner, so they hand over views and the
@@ -100,8 +108,11 @@ export type TerminalOptions = {
 
 export function createTerminal(options: TerminalOptions) {
   let buffer: Line[] = [];
+  let blockBuffer: Block[] = [];
   let nextId = 0;
+  let nextBlockId = 0;
   let setLines: (lines: Line[]) => void = () => {};
+  let setBlocks: (blocks: Block[]) => void = () => {};
   const [busy, setBusy] = createSignal(false);
   const [draft, setDraft] = createSignal("");
   const [waiting, setWaiting] = createSignal(false);
@@ -112,14 +123,27 @@ export function createTerminal(options: TerminalOptions) {
   let cursor = 0; // history position; history.length means "the line being typed"
   let stash = ""; // what was typed before walking into history
 
-  const append = (view: () => JSX.Element) => {
-    buffer = [...buffer, { id: nextId++, view }];
+  const sync = () => {
     setLines(buffer);
+    setBlocks(blockBuffer);
+  };
+
+  const append = (view: () => JSX.Element) => {
+    const line: Line = { id: nextId++, view };
+    buffer = [...buffer, line];
+    if (!blockBuffer.length) {
+      blockBuffer = [{ id: nextBlockId++, command: null, prompt: null, lines: [line] }];
+    } else {
+      const last = blockBuffer[blockBuffer.length - 1]!;
+      blockBuffer = [...blockBuffer.slice(0, -1), { ...last, lines: [...last.lines, line] }];
+    }
+    sync();
   };
 
   const clear = () => {
     buffer = [];
-    setLines(buffer);
+    blockBuffer = [];
+    sync();
   };
 
   const makeIO = (signal: AbortSignal): IO => ({
@@ -212,12 +236,18 @@ export function createTerminal(options: TerminalOptions) {
 
   const echo = (text: string, suffix?: string) => {
     const prompt = options.prompt();
-    append(() => (
-      <div class="term-line mt-1 whitespace-pre-wrap break-words first:mt-0">
-        <PromptText {...prompt} /> <span>{text}</span>
-        {suffix ? <span class="tone-dim">{suffix}</span> : null}
-      </div>
-    ));
+    const line: Line = {
+      id: nextId++,
+      view: () => (
+        <div class="term-line mt-1 whitespace-pre-wrap break-words first:mt-0">
+          <PromptText {...prompt} /> <span>{text}</span>
+          {suffix ? <span class="tone-dim">{suffix}</span> : null}
+        </div>
+      ),
+    };
+    buffer = [...buffer, line];
+    blockBuffer = [...blockBuffer, { id: nextBlockId++, command: text, prompt, suffix, lines: [] }];
+    sync();
   };
 
   /** Runs a command line as if typed. Resolves when the command finishes. */
@@ -309,10 +339,107 @@ export function createTerminal(options: TerminalOptions) {
     }
   }
 
+  /** Warp/fish-style inline autosuggestion from history, commands, and subcommands. */
+  function suggest(value = draft()): {
+    /** Full text to fill in on ArrowRight / accept, or null if only showing an arg/summary hint. */
+    completion: string | null;
+    /** Ghost text rendered right after the user's input. */
+    suffix: string;
+    /** Matched command signature + localized summary shown below the input. */
+    signature: string | null;
+    summary: string | null;
+  } | null {
+    if (!value) return null;
+    const lower = value.toLowerCase();
+
+    // 1. Most recent matching command from history.
+    for (let i = history.length - 1; i >= 0; i--) {
+      const h = history[i]!;
+      if (h.length > value.length && h.toLowerCase().startsWith(lower)) {
+        const cmd = find(h.split(/\s+/)[0] ?? "");
+        return {
+          completion: h,
+          suffix: h.slice(value.length),
+          signature: cmd ? [cmd.name, cmd.args].filter(Boolean).join(" ") : null,
+          summary: cmd ? cmd.summary() : null,
+        };
+      }
+    }
+
+    const space = value.search(/\s/);
+    const cmds = options.commands();
+
+    // 2. Completing a command name (or alias).
+    if (space === -1) {
+      const exact = find(value);
+      if (exact) {
+        return {
+          completion: null,
+          suffix: exact.args ? ` ${exact.args}` : "",
+          signature: [exact.name, exact.args].filter(Boolean).join(" "),
+          summary: exact.summary(),
+        };
+      }
+      // Prefer primary command names over aliases.
+      const primary = cmds.find((c) => c.name.toLowerCase().startsWith(lower));
+      if (primary) {
+        return {
+          completion: primary.name,
+          suffix: primary.name.slice(value.length),
+          signature: [primary.name, primary.args].filter(Boolean).join(" "),
+          summary: primary.summary(),
+        };
+      }
+      for (const c of cmds) {
+        const alias = (c.aliases ?? []).find((a) => a.toLowerCase().startsWith(lower));
+        if (alias) {
+          return {
+            completion: alias,
+            suffix: alias.slice(value.length),
+            signature: [c.name, c.args].filter(Boolean).join(" "),
+            summary: c.summary(),
+          };
+        }
+      }
+      return null;
+    }
+
+    // 3. Completing a subcommand or argument after a space.
+    const cmd = find(value.slice(0, space));
+    if (!cmd) return null;
+    const head = value.slice(0, value.lastIndexOf(" ") + 1);
+    const partial = value.slice(head.length);
+    const signature = [cmd.name, cmd.args].filter(Boolean).join(" ");
+    const summary = cmd.summary();
+
+    if (cmd.complete) {
+      const candidates = [...new Set(cmd.complete(partial))];
+      const match = candidates.find((c) => c.toLowerCase().startsWith(partial.toLowerCase()) && c.length > partial.length);
+      if (match) {
+        return {
+          completion: head + match,
+          suffix: match.slice(partial.length),
+          signature,
+          summary,
+        };
+      }
+    }
+
+    // Show the command's argument syntax as a non-accepting ghost placeholder right after the space.
+    return {
+      completion: null,
+      suffix: !partial && cmd.args ? cmd.args : "",
+      signature,
+      summary,
+    };
+  }
+
   // Boot output is a snapshot of the first request, so its reads are deliberately untracked.
   untrack(() => options.boot?.({ io: makeIO(new AbortController().signal), run }));
   const [lines, writeLines] = createSignal<Line[]>(buffer);
+  const [blocks, writeBlocks] = createSignal<Block[]>(blockBuffer);
   setLines = (next) => writeLines(next);
+  setBlocks = (next) => writeBlocks(next);
 
   /** A key for a command waiting in waitKey(); false when none is waiting. */
   function press(key: "next" | "quit") {
@@ -323,6 +450,7 @@ export function createTerminal(options: TerminalOptions) {
 
   return {
     lines,
+    blocks,
     busy,
     waiting,
     press,
@@ -333,6 +461,7 @@ export function createTerminal(options: TerminalOptions) {
     clear,
     historyStep,
     complete,
+    suggest,
     history: () => [...history],
     /** Prints without running a command. */
     io: () => makeIO(new AbortController().signal),

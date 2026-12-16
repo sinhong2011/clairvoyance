@@ -239,6 +239,9 @@ importers:
       '@kobalte/core':
         specifier: ^2.1.0
         version: 2.1.1(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)
+      '@sinhong2011/solid-drawer':
+        specifier: ^0.1.4
+        version: 0.1.4(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)
       '@solidjs/meta':
         specifier: ^2.0.0
         version: 2.0.0(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)
@@ -1414,6 +1417,13 @@ packages:
   '@sindresorhus/is@7.2.0':
     resolution: {integrity: sha512-P1Cz1dWaFfR4IR+U13mqqiGsLFf1KbayybWwdd2vfctdV6hDpUkgCY0nKOLLTMSoRd/jJNjtbqzf13K8DCCXQw==}
     engines: {node: '>=18'}
+
+  '@sinhong2011/solid-drawer@0.1.4':
+    resolution: {integrity: sha512-s3b/Wr6IqPUUWdpC7fvQ16rCEpSagxloL8Wejtcaa3Ts4lSW3D1RkmEgoBca+iaLxPykpxxzCkOUm4hh7saG0w==}
+    engines: {node: '>=22', pnpm: '>=12'}
+    peerDependencies:
+      '@solidjs/web': '>=2.0.0-rc.0'
+      solid-js: '>=2.0.0-rc.0'
 
   '@solid-primitives/a11y@1.0.1':
     resolution: {integrity: sha512-yYeUuqB8TFfxdApCakzuyXQXD4SFAia97k3NpCAgqTTqrVjxwzbdN8G08oSJayRGJPG1L1MPaCsxVOAQOFnPpA==}
@@ -4012,6 +4022,11 @@ snapshots:
   '@shikijs/vscode-textmate@10.1.0': {}
 
   '@sindresorhus/is@7.2.0': {}
+
+  '@sinhong2011/solid-drawer@0.1.4(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)':
+    dependencies:
+      '@solidjs/web': 2.0.5(solid-js@2.0.5)
+      solid-js: 2.0.5
 
   '@solid-primitives/a11y@1.0.1(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)':
     dependencies:
