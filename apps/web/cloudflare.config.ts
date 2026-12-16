@@ -7,6 +7,8 @@ export default defineConfig({
     name: "clairvoyance-web",
     compatibilityDate: "2026-12-01",
     workersDev: true,
+    // For now the app lives on a subdomain of the AshlarUI site.
+    domains: ["clairvoyance.ashlarui.com"],
     // Solid's server runtime needs AsyncLocalStorage.
     compatibilityFlags: ["nodejs_compat"],
     entrypoint: "virtual:solid-ssr-handler",
