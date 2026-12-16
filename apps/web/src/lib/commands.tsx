@@ -19,6 +19,7 @@ import { rich } from "./i18n/rich";
 import { runInstall } from "./install-command";
 import { runReach, runSpeed } from "./net-commands";
 import { runFetch } from "./fetch-command";
+import { runWifi, WIFI_SUBCOMMANDS } from "./wifi-command";
 import { runGping, runTrace } from "./world-commands";
 import { describeError, probeV4, probeV6, readBrowser, type BrowserInfo, type Check, type ProbeState } from "./probe";
 import type { Command, IO, Task, Tone } from "./terminal";
@@ -731,6 +732,14 @@ export function createCommands(session: Session): Command[] {
       run: (args, io) => runSpeed(args, io),
     },
     {
+      name: "wifi",
+      args: "[speed|bloat|monitor|qr|pass|captive]",
+      summary: () => t().cmd.wifi,
+      aliases: ["wlan"],
+      complete: () => WIFI_SUBCOMMANDS,
+      run: (args, io) => runWifi(args, io),
+    },
+    {
       name: "reach",
       summary: () => t().cmd.reach,
       aliases: ["sites"],
@@ -861,6 +870,7 @@ export function createCommands(session: Session): Command[] {
           ["ping", (m) => m.about.ping],
           ["speed", (m) => m.about.speed],
           ["reach", (m) => m.about.reach],
+          ["wifi", (m) => m.about.wifi],
           ["gping", (m) => m.about.gping],
           ["trace", (m) => m.about.trace],
           ["share", (m) => m.about.share],

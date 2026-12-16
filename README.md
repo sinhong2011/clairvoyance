@@ -1,6 +1,16 @@
 # clairvoyance
 
-An IP and network toolbox with a terminal for a UI, on two Cloudflare Workers.
+**See your connection the way the network does.** An IP and network toolbox with a terminal for a UI, on two Cloudflare Workers.
+
+**Live: <https://clairvoyance.ashlarui.com>** · no sign-up, nothing to install (though it installs as an app)
+
+- **Who you look like:** your IP, ISP, location and Cloudflare edge as the server sees them (`whoami`), and everything on one screen in neofetch style (`fetch`).
+- **Leaks:** WebRTC, DNS and browser fingerprint tests (`privacy`), post-quantum TLS (`tls`), proxy and VPN headers (`headers`).
+- **Speed and Wi-Fi:** a speed test with bufferbloat, a Wi-Fi checkup that grades latency, jitter and loss, a live monitor to walk around with, and a Wi-Fi QR code maker (`speed`, `wifi`).
+- **Around the world:** ping and traceroute from probes on every continent (`gping`, `trace`), whois over RDAP, and "down for everyone or just me?" (`check`).
+- **Censorship:** can this browser reach Google, YouTube, ChatGPT and 14 more (`reach`).
+- **Made to be shared:** `share` makes an expiring read-only link, `fetch --no-ip` hides every address for a screenshot.
+- 5 languages, 18 editor themes, 13 monospace fonts, works offline as a PWA. Most measurements go straight from your browser to Cloudflare or Globalping, not through our Workers.
 
 ```
 apps/web       AshlarJS (Solid 2) + AshlarUI: the terminal page, server-rendered per request
@@ -57,7 +67,7 @@ token template).
 
 ## Terminal commands
 
-`help [command]` · `tour` · `whoami` · `fetch [--no-ip] [--copy]` · `probe` · `whois <ip|asn|domain>` · `check <url>` · `ping [n]` · `speed [quick]` · `reach` · `gping [host] [from <place>]` · `trace [host] [from <place>]` · `tls` ·
+`help [command]` · `tour` · `whoami` · `fetch [--no-ip] [--copy]` · `probe` · `whois <ip|asn|domain>` · `check <url>` · `ping [n]` · `speed [quick]` · `wifi [speed|bloat|monitor|qr|pass|captive]` · `reach` · `gping [host] [from <place>]` · `trace [host] [from <place>]` · `tls` ·
 `headers` · `share [1d|7d|30d]` · `unshare [id]` · `country` · `curl` · `copy` · `theme` ·
 `lang [code]` · `privacy` · `webrtc` · `dns` · `fingerprint` · `font` · `install` · `history` · `clear` · `about` — plus ⌘K palette, ↑↓ history, Tab completion, Ctrl+C cancel,
 Ctrl+L clear.
@@ -92,6 +102,17 @@ What the Cloudflare-specific ones read:
   speed is the 90th percentile of those, as Cloudflare reports it. Latency is sampled again
   during the downloads to show bufferbloat. `speed quick` stays under about 40 MB for metered
   connections.
+- `wifi`: a browser cannot read the network name, signal strength or channel, so it measures
+  what you feel instead. Plain `wifi` sends 30 empty requests to `speed.cloudflare.com` and
+  grades the link A to F by its worst of latency, jitter and loss, with Chrome and Android's
+  link type and downlink hint when the browser gives them. `wifi speed` and `wifi bloat` reuse
+  the speed test (`bloat` is the quick plan, which reads latency under load); `wifi monitor [n]`
+  probes once a second for up to ten minutes and draws the line, so walking around the house
+  shows where the Wi-Fi drops; `wifi captive` checks that real HTTPS answers come through
+  (a browser cannot see a login page itself). `wifi qr <ssid> [password]` builds a `WIFI:` QR
+  code as an SVG (`uqr`) and `wifi pass [length]` makes a random password (rejection sampling,
+  no look-alike characters). The QR and the password are made in the browser and never sent;
+  none of `wifi` goes through our Workers.
 - `reach`: no-cors requests from the browser for something tiny on 17 sites (Google, YouTube,
   ChatGPT, Claude, GitHub, X, Telegram …, with Baidu and Bilibili as a mainland China
   reference). Any HTTP answer counts as reachable; only a network-level failure is a block.
@@ -179,7 +200,7 @@ domain; without it they use the request's origin.
 
 Below `md` the terminal and the inspector are tabs that each fill the window, and on touch
 screens a key bar sits above the keyboard: Tab, ↑, ↓, ^C, clear, and quick commands
-(`whoami`, `fetch`, `probe`, `privacy`, `dns`, `fingerprint`, `check`, `speed`, `reach`, `ping`, `gping`, `trace`,
+(`whoami`, `fetch`, `probe`, `privacy`, `dns`, `fingerprint`, `check`, `wifi`, `speed`, `reach`, `ping`, `gping`, `trace`,
 `tls`, `help`). Its
 buttons never take focus from the input, so the keyboard stays up. The window follows
 `visualViewport` (iOS keeps the layout viewport when the keyboard opens) and the viewport
