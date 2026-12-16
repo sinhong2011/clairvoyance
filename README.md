@@ -238,3 +238,7 @@ with headless Chrome (it needs `playwright-core`; see the script).
 - D1/R2 datasets on the cron in `apps/api` (CAIDA AS orgs and relationships, PeeringDB, IEEE OUI, MaxMind ASN/Country)
 - ASN profile, MAC lookup, bulk lookup, censorship check (OONI), service status
 - Narrow Tailwind's `@source` to the AshlarUI components in use (CSS is 58 kB gzip today)
+
+## License
+
+[MIT](LICENSE)
