@@ -152,6 +152,8 @@ export const zhHans: Messages = {
     whois: "通过 RDAP 查询注册信息",
     check: "是大家都打不开，还是只有你？从边缘节点和这里各访问一次",
     ping: "到最近边缘节点的 WebSocket 往返：延迟、抖动、丢包",
+    speed: "到 Cloudflare 的下载、上传和延迟，以及够不够用",
+    reach: "这个浏览器能打开 Google、YouTube、ChatGPT 这些大网站吗？",
     tls: "TLS 握手：抗量子密钥交换、加密套件、指纹",
     headers: "请求头顺序，以及代理在途中添加的内容",
     share: "生成这些结果的只读链接，到期自动删除",
@@ -227,6 +229,24 @@ export const zhHans: Messages = {
         ["ping 50", "5 到 100 次都可以"],
       ],
       notes: ["Ctrl+C 可以提前停止。图中的 × 表示那次采样没有返回。"],
+    },
+    speed: {
+      about:
+        "先用空请求测延迟和抖动，再对 speed.cloudflare.com 下载和上传文件，文件逐步加大，直到传输时间长到能测准。下载时会再测一次延迟：如果延迟大幅上升，说明线路有 bufferbloat（缓冲膨胀），只要有东西在下载，通话和游戏就会卡。",
+      examples: [
+        ["speed", "完整测试，约 15 秒"],
+        ["speed quick", "用较小的文件，适合移动数据"],
+      ],
+      notes: ["线路快的话，完整测试可能用掉几百 MB；speed quick 约 40 MB 以内。Ctrl+C 可以停止。", "速度取各次传输的第 90 百分位数，与 Cloudflare 自己的测速方式相同。"],
+    },
+    reach: {
+      about:
+        "从这个浏览器同时对每个网站建立新连接并计时，包括 DNS、TCP 和 TLS。只要有响应就算能访问，错误页面也算；只有网络层的失败才说明被屏蔽。百度和哔哩哔哩是对照组：其他网站被防火长城屏蔽时，它们仍然能访问。",
+      examples: [
+        ["reach", "全部 17 个网站"],
+        ["sites", "同上"],
+      ],
+      notes: ["和平时浏览一样，每个网站都会看到你的 IP。广告或跟踪拦截插件可能只在这个浏览器里屏蔽 Facebook 等网站：用 check <host> 可以区分。"],
     },
     tls: {
       about:
@@ -489,6 +509,50 @@ export const zhHans: Messages = {
     loss: "丢包",
     noSocket: "无法建立到边缘节点的 WebSocket",
   },
+  speed: {
+    label: "speed",
+    via: (host, colo) => `${host}${colo ? ` · 边缘节点 ${colo}` : ""}`,
+    quick: "快速",
+    latency: "延迟",
+    jitter: "抖动",
+    download: "下载",
+    upload: "上传",
+    loaded: "负载下延迟",
+    data: "流量",
+    usage: "用法：speed [quick]     quick 用较小的文件，适合移动数据",
+    unreachable: "无法连接 speed.cloudflare.com",
+    verdicts: {
+      stream4k: "够快，可以看 4K 视频（25 Mbps 以上）",
+      streamHd: "看高清视频没问题；4K 需要 25 Mbps",
+      streamLow: "下载不到 5 Mbps：视频会降到低画质",
+      callsOk: "适合视频通话：上传足够，延迟稳定",
+      callsUpload: "上传不到 3 Mbps：视频通话时对方看到的画面可能模糊或卡住",
+      callsLatency: "延迟偏高或不稳：通话可能延迟或断断续续",
+      gamingGood: "适合网络游戏：延迟低且稳定",
+      gamingOk: "大多数游戏都能玩；快节奏的射击游戏可能感觉到延迟",
+      gamingBad: "延迟太高或波动太大，不适合实时游戏",
+      bloatHigh: (ms) =>
+        `线路繁忙时延迟上升 ${ms} ms：存在 bufferbloat。只要有东西在下载，通话和游戏就会卡；支持 SQM（智能队列管理）的路由器可以解决`,
+      bloatSome: (ms) => `负载下延迟上升 ${ms} ms：有轻微的 bufferbloat`,
+      bloatNone: "负载下延迟依然稳定：没有 bufferbloat",
+    },
+  },
+  reach: {
+    label: "reach",
+    sites: (done, total) => `从这个浏览器访问 ${done}/${total} 个网站`,
+    groups: { web: "搜索与视频", ai: "AI 与开发", social: "社交与通讯", cn: "中国大陆（对照）" },
+    blocked: "被屏蔽",
+    timedOut: "超时",
+    verdicts: {
+      none: "全部没有响应：这个浏览器断网了，或有东西拦截了所有对外请求",
+      firewall: (names) =>
+        `被屏蔽：${names}，国内网站却能访问。这是防火长城的特征；用 VPN 可以绕过`,
+      all: (n) => `${n} 个网站全部有响应`,
+      some: (names) =>
+        `这里无法访问：${names}。check <host> 会再从 Cloudflare 访问一次，区分是你这边被屏蔽还是网站挂了`,
+      slow: (names) => `连接很慢：${names}`,
+    },
+  },
   share: {
     usage: "用法：share [1d|7d|30d]   （默认 7d）",
     nothing: "没有可分享的内容：没有连接信息",
@@ -531,6 +595,8 @@ export const zhHans: Messages = {
     whois: "RDAP，由 rdap.org 引导",
     check: "从你所在边缘节点的 Worker 发起请求，与这个浏览器的结果比对",
     ping: "你所在边缘节点的 Worker 中的 WebSocket 回显",
+    speed: "speed.cloudflare.com，Cloudflare 自家测速用的接口",
+    reach: "从这个浏览器向每个网站发送极小的 no-cors 请求",
     share: "Workers KV，每份报告各自到期",
     stack: "技术栈",
     stackWhat: "AshlarJS + AshlarUI，基于 Solid 2 · 两个通过服务绑定相连的 Worker",
