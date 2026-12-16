@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<!--
+  What the service worker shows when a page cannot load offline (pwa.offlineFallback
+  in vite.config.ts). Plain HTML with nothing to hydrate: it is served under whatever
+  address failed, so it must not depend on the router. It picks its language from the
+  saved choice, then the browser's, and reloads when the network is back.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f4f2">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0d0c">
+<title>offline · clairvoyance</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+  :root { --bg: #f4f4f2; --panel: #ffffff; --fg: #1b1d1c; --dim: #6b716e; --ok: #128a4a; --warn: #b26b00; --info: #2f6fd6; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0b0d0c; --panel: #121514; --fg: #e8ebe9; --dim: #8a918d; --ok: #3ddc84; --warn: #f0b429; --info: #6ea8ff; } }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid; place-items: center; padding: max(1.5rem, env(safe-area-inset-top)) 1.5rem max(1.5rem, env(safe-area-inset-bottom));
+    background: var(--bg) radial-gradient(color-mix(in oklab, var(--fg) 14%, transparent) 0.8px, transparent 1px) 0 0 / 18px 18px;
+    color: var(--fg); font: 14px/1.6 "Maple Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  main { width: 100%; max-width: 32rem; padding: 1.25rem; border-radius: 1rem; background: var(--panel); box-shadow: 0 20px 50px -20px rgb(0 0 0 / 0.45); }
+  p { margin: 0.5rem 0 0; }
+  .brand { display: flex; align-items: center; gap: 0.6rem; margin: 0; font-weight: 600; color: var(--ok); }
+  .brand svg { width: 1.5rem; height: 1.5rem; }
+  .warn { color: var(--warn); }
+  .dim { color: var(--dim); }
+  button { margin-top: 1rem; padding: 0; border: 0; background: none; font: inherit; color: var(--info); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <p class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b0d0c"/><path d="M10 32c6-10 13.5-15 22-15s16 5 22 15c-6 10-13.5 15-22 15s-16-5-22-15Z" fill="none" stroke="#e8ebe9" stroke-width="3.5" stroke-linejoin="round"/><circle cx="32" cy="32" r="7.5" fill="#3ddc84"/></svg><span>clairvoyance</span></p>
+  <p class="warn">✗ <span data-t="title">offline</span></p>
+  <p data-t="body">clairvoyance shows your connection the way the network sees it, so it needs one.</p>
+  <p class="dim" data-t="auto">It reloads by itself when you are back online.</p>
+  <button type="button" data-t="retry" onclick="location.reload()">try again</button>
+</main>
+<script>
+  const STRINGS = {"en": {"title": "offline", "body": "clairvoyance shows your connection the way the network sees it, so it needs one.", "auto": "It reloads by itself when you are back online.", "retry": "try again"}, "zh-Hant": {"title": "離線", "body": "clairvoyance 顯示的是網路眼中的你的連線，所以需要連上網路。", "auto": "恢復連線後會自動重新載入。", "retry": "再試一次"}, "zh-Hans": {"title": "离线", "body": "clairvoyance 显示的是网络眼中的你的连接，所以需要联网。", "auto": "恢复联网后会自动重新加载。", "retry": "再试一次"}, "ja": {"title": "オフライン", "body": "clairvoyance はネットワークから見たあなたの接続を表示するので、接続が必要です。", "auto": "オンラインに戻ると自動で再読み込みします。", "retry": "再試行"}, "ko": {"title": "오프라인", "body": "clairvoyance는 네트워크가 보는 내 연결을 보여주기 때문에 인터넷 연결이 필요해요.", "auto": "다시 온라인이 되면 자동으로 새로고침해요.", "retry": "다시 시도"}};
+  const pick = (tag) => {
+    if (!tag) return null;
+    const t = tag.toLowerCase();
+    if (t.startsWith("zh")) return /hant|tw|hk|mo/.test(t) ? "zh-Hant" : "zh-Hans";
+    const base = t.split("-")[0];
+    return { en: "en", ja: "ja", ko: "ko" }[base] ?? null;
+  };
+  const saved = decodeURIComponent((document.cookie.match(/(?:^|; )lang=([^;]*)/) || [])[1] || "");
+  const lang = pick(saved) ?? navigator.languages.map(pick).find(Boolean) ?? "en";
+  const s = STRINGS[lang];
+  document.documentElement.lang = lang;
+  document.title = s.title + " · clairvoyance";
+  for (const el of document.querySelectorAll("[data-t]")) el.textContent = s[el.dataset.t];
+  addEventListener("online", () => location.reload());
+</script>
+</body>
+</html>

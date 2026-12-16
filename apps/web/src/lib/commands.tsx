@@ -16,6 +16,7 @@ import { countryName, flag, formatBps } from "./format";
 import { errorText, LOCALE_NAMES, LOCALES, locale, setLocale, t, tNow, toLocale, type Messages } from "./i18n";
 import type { Detail } from "./i18n/en";
 import { rich } from "./i18n/rich";
+import { runInstall } from "./install-command";
 import { runReach, runSpeed } from "./net-commands";
 import { describeError, probeV4, probeV6, readBrowser, type BrowserInfo, type Check, type ProbeState } from "./probe";
 import type { Command, IO, Task, Tone } from "./terminal";
@@ -802,6 +803,12 @@ export function createCommands(session: Session): Command[] {
       aliases: ["language", "locale"],
       complete: () => [...LOCALES],
       run: (args, io) => runLang(args, io),
+    },
+    {
+      name: "install",
+      summary: () => t().cmd.install,
+      aliases: ["app"],
+      run: (_args, io) => runInstall(io),
     },
     {
       name: "history",

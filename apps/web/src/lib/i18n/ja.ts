@@ -154,6 +154,7 @@ export const ja: Messages = {
     ping: "最寄りのエッジまでの WebSocket 往復：遅延、ジッター、ロス",
     speed: "Cloudflare までのダウンロード、アップロード、遅延と、それで何ができるか",
     reach: "このブラウザから Google、YouTube、ChatGPT などの大手サイトに繋がる？",
+    install: "clairvoyance をアプリとしてインストール、またはこの端末での方法を表示",
     tls: "TLS ハンドシェイク：耐量子鍵交換、暗号スイート、フィンガープリント",
     headers: "ヘッダーの順序と、途中でプロキシが追加したもの",
     share: "この結果の閲覧専用リンク。期限が来ると自動で消えます",
@@ -247,6 +248,15 @@ export const ja: Messages = {
         ["sites", "同じ"],
       ],
       notes: ["普段の閲覧と同じく、各サイトにはあなたの IP が見えます。広告・トラッカーブロッカーがこのブラウザだけで Facebook などをブロックすることがあり、check <host> で見分けられます。"],
+    },
+    install: {
+      about:
+        "clairvoyance をアプリとしてインストールします。専用のアイコンとウィンドウで、開くとすぐターミナルです。ブラウザが直接インストールできる場合（Chrome、Edge、Samsung Internet）はインストールを依頼し、iPhone・iPad・Mac の Safari ではボタンの場所を案内します。Android とデスクトップでは、インストールしたアイコンを長押しすると speed、reach、privacy を直接実行できます。",
+      examples: [
+        ["install", "インストール、または方法を表示"],
+        ["app", "同じ"],
+      ],
+      notes: ["オフラインのときは、古い結果を表示せずにオフラインだと伝えます。ここにあるものはすべて今の接続についてのものだからです。"],
     },
     tls: {
       about:
@@ -555,6 +565,21 @@ export const ja: Messages = {
         `ここから繋がりません：${names}。check <host> なら Cloudflare からも試して、こちら側のブロックかサイトのダウンかを見分けます`,
       slow: (names) => `接続が遅い：${names}`,
     },
+  },
+  install: {
+    app: "アプリ",
+    standalone: "インストール済み、専用ウィンドウで実行中",
+    inTab: "ブラウザのタブ",
+    offline: "オフライン",
+    offlineReady: "準備完了：オフラインで開くとその旨を表示",
+    offlineNot: "まだ：初回の訪問でキャッシュ中",
+    already: "✓ インストール済みです。Android とデスクトップでは、アイコンを長押しすると speed、reach、privacy を実行できます。",
+    asking: "ブラウザに clairvoyance のインストールを依頼中",
+    accepted: "インストールしました：ほかのアプリと一緒に並んでいます",
+    dismissed: "インストールしませんでした：ブラウザのダイアログが閉じられました",
+    ios: "iPhone と iPad では、「共有」をタップしてから「ホーム画面に追加」を選びます。全画面で開き、専用の起動画面も表示されます。",
+    macSafari: "Mac の Safari では、ファイル → Dock に追加。",
+    other: "このブラウザにはページをインストールするボタンがありません。Chrome と Edge はアドレスバーに表示し、Android ではメニューの「アプリをインストール」です。",
   },
   share: {
     usage: "使い方：share [1d|7d|30d]   （既定は 7d）",

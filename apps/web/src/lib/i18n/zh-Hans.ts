@@ -154,6 +154,7 @@ export const zhHans: Messages = {
     ping: "到最近边缘节点的 WebSocket 往返：延迟、抖动、丢包",
     speed: "到 Cloudflare 的下载、上传和延迟，以及够不够用",
     reach: "这个浏览器能打开 Google、YouTube、ChatGPT 这些大网站吗？",
+    install: "把 clairvoyance 安装成应用，或说明在这台设备上怎么装",
     tls: "TLS 握手：抗量子密钥交换、加密套件、指纹",
     headers: "请求头顺序，以及代理在途中添加的内容",
     share: "生成这些结果的只读链接，到期自动删除",
@@ -247,6 +248,15 @@ export const zhHans: Messages = {
         ["sites", "同上"],
       ],
       notes: ["和平时浏览一样，每个网站都会看到你的 IP。广告或跟踪拦截插件可能只在这个浏览器里屏蔽 Facebook 等网站：用 check <host> 可以区分。"],
+    },
+    install: {
+      about:
+        "把 clairvoyance 安装成应用：有自己的图标和窗口，一打开就是终端。浏览器能直接安装时（Chrome、Edge、Samsung Internet）会请它安装；在 iPhone、iPad 和 Mac 的 Safari 上，会告诉你按钮在哪里。在 Android 和桌面上长按已安装的图标，可以直接运行 speed、reach 和 privacy。",
+      examples: [
+        ["install", "安装，或说明怎么装"],
+        ["app", "同上"],
+      ],
+      notes: ["离线时，应用会直接说明离线，而不是显示旧的结果：这里的一切都和实时连接有关。"],
     },
     tls: {
       about:
@@ -552,6 +562,21 @@ export const zhHans: Messages = {
         `这里无法访问：${names}。check <host> 会再从 Cloudflare 访问一次，区分是你这边被屏蔽还是网站挂了`,
       slow: (names) => `连接很慢：${names}`,
     },
+  },
+  install: {
+    app: "应用",
+    standalone: "已安装，在自己的窗口中运行",
+    inTab: "在浏览器标签页中",
+    offline: "离线",
+    offlineReady: "就绪：离线时打开会说明当前离线",
+    offlineNot: "尚未：第一次访问还在缓存中",
+    already: "✓ 已经安装了。在 Android 和桌面上长按图标，可以直接运行 speed、reach 和 privacy。",
+    asking: "正在请浏览器安装 clairvoyance",
+    accepted: "已安装：现在和你的其他应用放在一起",
+    dismissed: "没有安装：浏览器的对话框被关闭了",
+    ios: "在 iPhone 和 iPad 上：点“分享”，再点“添加到主屏幕”。打开后会全屏显示，并有自己的启动画面。",
+    macSafari: "在 Mac 的 Safari 上：文件 → 添加到程序坞。",
+    other: "这个浏览器没有安装网页的按钮。Chrome 和 Edge 会在地址栏显示安装按钮；Android 上则在菜单里的“安装应用”。",
   },
   share: {
     usage: "用法：share [1d|7d|30d]   （默认 7d）",

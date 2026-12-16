@@ -166,6 +166,7 @@ export const en = {
     ping: "WebSocket round trips to the nearest edge: latency, jitter, loss",
     speed: "download, upload and latency to Cloudflare, and what they are good for",
     reach: "can this browser reach Google, YouTube, ChatGPT and other big sites?",
+    install: "install clairvoyance as an app, or say how on this device",
     tls: "the TLS handshake: post-quantum key exchange, cipher, fingerprint",
     headers: "header order and anything a proxy added on the way",
     share: "a read-only link to these results that expires on its own",
@@ -260,6 +261,15 @@ export const en = {
         ["sites", "the same"],
       ],
       notes: ["Each site sees your IP, as with any visit. An ad or tracker blocker can block Facebook and others in this browser only: check <host> tells the two apart."],
+    },
+    install: {
+      about:
+        "Installs clairvoyance as an app: its own icon and window, straight to the terminal. Where the browser can install it directly (Chrome, Edge, Samsung Internet) this asks it to; on iPhone, iPad and Safari on a Mac it says where the button is. Long-pressing the installed icon (Android, desktop) offers speed, reach and privacy.",
+      examples: [
+        ["install", "install, or show how"],
+        ["app", "the same"],
+      ],
+      notes: ["Offline, the app says so instead of showing an old result: everything here is about the live connection."],
     },
     tls: {
       about:
@@ -568,6 +578,21 @@ export const en = {
         `not reachable from here: ${names}. check <host> asks Cloudflare too, to tell a block on your side from a site that is down`,
       slow: (names: string) => `slow to connect: ${names}`,
     },
+  },
+  install: {
+    app: "app",
+    standalone: "installed, running in its own window",
+    inTab: "in a browser tab",
+    offline: "offline",
+    offlineReady: "ready: opens and says it is offline",
+    offlineNot: "not yet: the first visit is still caching",
+    already: "✓ already installed. Long-press the icon for speed, reach and privacy (Android, desktop).",
+    asking: "asking the browser to install clairvoyance",
+    accepted: "installed: it is with your other apps now",
+    dismissed: "not installed: the browser's dialog was closed",
+    ios: "On iPhone and iPad: tap Share, then Add to Home Screen. It opens full screen, with its own launch screen.",
+    macSafari: "In Safari on a Mac: File → Add to Dock.",
+    other: "This browser has no install button for pages. Chrome and Edge show one in the address bar; on Android it is Install app in the menu.",
   },
   share: {
     usage: "usage: share [1d|7d|30d]   (default 7d)",

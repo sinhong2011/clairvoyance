@@ -154,6 +154,7 @@ export const zhHant: Messages = {
     ping: "到最近邊緣節點的 WebSocket 往返：延遲、抖動、遺失率",
     speed: "到 Cloudflare 的下載、上傳和延遲，以及夠不夠用",
     reach: "這個瀏覽器連得上 Google、YouTube、ChatGPT 這些大網站嗎？",
+    install: "把 clairvoyance 安裝成 App，或說明在這台裝置上怎麼裝",
     tls: "TLS 交握：抗量子金鑰交換、加密套件、指紋",
     headers: "標頭順序，以及代理在途中加上的東西",
     share: "產生這些結果的唯讀連結，到期自動刪除",
@@ -247,6 +248,15 @@ export const zhHant: Messages = {
         ["sites", "同上"],
       ],
       notes: ["和平常瀏覽一樣，每個網站都會看到你的 IP。廣告或追蹤阻擋器可能只在這個瀏覽器擋掉 Facebook 等網站：用 check <host> 可以分辨。"],
+    },
+    install: {
+      about:
+        "把 clairvoyance 安裝成 App：有自己的圖示和視窗，一打開就是終端機。瀏覽器能直接安裝時（Chrome、Edge、Samsung Internet）會請它安裝；在 iPhone、iPad 和 Mac 的 Safari 上，會告訴你按鈕在哪裡。在 Android 和桌面上長按已安裝的圖示，可以直接執行 speed、reach 和 privacy。",
+      examples: [
+        ["install", "安裝，或說明怎麼裝"],
+        ["app", "同上"],
+      ],
+      notes: ["離線時，App 會直接說明離線，而不是顯示舊的結果：這裡的一切都和即時連線有關。"],
     },
     tls: {
       about:
@@ -552,6 +562,21 @@ export const zhHant: Messages = {
         `這裡連不上：${names}。check <host> 會再從 Cloudflare 連一次，分辨是你這邊被擋還是網站掛了`,
       slow: (names) => `連線很慢：${names}`,
     },
+  },
+  install: {
+    app: "App",
+    standalone: "已安裝，在自己的視窗中執行",
+    inTab: "在瀏覽器分頁中",
+    offline: "離線",
+    offlineReady: "就緒：離線時打開會說明目前離線",
+    offlineNot: "尚未：第一次造訪還在快取中",
+    already: "✓ 已經安裝了。在 Android 和桌面上長按圖示，可以直接執行 speed、reach 和 privacy。",
+    asking: "正在請瀏覽器安裝 clairvoyance",
+    accepted: "已安裝：現在和你的其他 App 放在一起",
+    dismissed: "沒有安裝：瀏覽器的視窗被關掉了",
+    ios: "在 iPhone 和 iPad 上：點「分享」，再點「加入主畫面」。打開後會全螢幕顯示，並有自己的啟動畫面。",
+    macSafari: "在 Mac 的 Safari 上：檔案 → 加入 Dock。",
+    other: "這個瀏覽器沒有安裝網頁的按鈕。Chrome 和 Edge 會在網址列顯示安裝按鈕；Android 上則在選單裡的「安裝應用程式」。",
   },
   share: {
     usage: "用法：share [1d|7d|30d]   （預設 7d）",

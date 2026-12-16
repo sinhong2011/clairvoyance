@@ -154,6 +154,7 @@ export const ko: Messages = {
     ping: "가장 가까운 엣지까지 WebSocket 왕복: 지연, 지터, 손실",
     speed: "Cloudflare까지의 다운로드, 업로드, 지연과 그걸로 할 수 있는 것",
     reach: "이 브라우저에서 Google, YouTube, ChatGPT 같은 큰 사이트에 접속되나요?",
+    install: "clairvoyance를 앱으로 설치하거나, 이 기기에서 설치하는 방법 안내",
     tls: "TLS 핸드셰이크: 양자 내성 키 교환, 암호 스위트, 지문",
     headers: "헤더 순서와 중간에 프록시가 추가한 것",
     share: "이 결과의 읽기 전용 링크. 기한이 지나면 자동 삭제",
@@ -247,6 +248,15 @@ export const ko: Messages = {
         ["sites", "같은 명령"],
       ],
       notes: ["평소 방문할 때처럼 각 사이트에 내 IP가 보여요. 광고·추적 차단기가 이 브라우저에서만 Facebook 등을 막을 수 있는데, check <host>로 구별할 수 있어요."],
+    },
+    install: {
+      about:
+        "clairvoyance를 앱으로 설치해요. 전용 아이콘과 창이 생기고, 열면 바로 터미널이에요. 브라우저가 바로 설치할 수 있으면(Chrome, Edge, Samsung Internet) 설치를 요청하고, iPhone·iPad·Mac의 Safari에서는 버튼 위치를 알려줘요. Android와 데스크톱에서는 설치한 아이콘을 길게 누르면 speed, reach, privacy를 바로 실행할 수 있어요.",
+      examples: [
+        ["install", "설치하거나 방법 안내"],
+        ["app", "같은 명령"],
+      ],
+      notes: ["오프라인일 때는 예전 결과를 보여주지 않고 오프라인이라고 알려줘요. 여기 있는 모든 것은 지금의 연결에 관한 것이니까요."],
     },
     tls: {
       about:
@@ -554,6 +564,21 @@ export const ko: Messages = {
         `여기서 접속 안 됨: ${names}. check <host>는 Cloudflare에서도 접속해서, 내 쪽 차단인지 사이트 장애인지 구별해요`,
       slow: (names) => `연결이 느림: ${names}`,
     },
+  },
+  install: {
+    app: "앱",
+    standalone: "설치됨, 전용 창에서 실행 중",
+    inTab: "브라우저 탭",
+    offline: "오프라인",
+    offlineReady: "준비됨: 오프라인으로 열면 그렇다고 알려줘요",
+    offlineNot: "아직: 첫 방문을 캐시하는 중",
+    already: "✓ 이미 설치되어 있어요. Android와 데스크톱에서는 아이콘을 길게 눌러 speed, reach, privacy를 실행할 수 있어요.",
+    asking: "브라우저에 clairvoyance 설치를 요청하는 중",
+    accepted: "설치됨: 이제 다른 앱들과 함께 있어요",
+    dismissed: "설치 안 됨: 브라우저 대화상자가 닫혔어요",
+    ios: "iPhone과 iPad에서는 '공유'를 누른 다음 '홈 화면에 추가'를 누르세요. 전체 화면으로 열리고 전용 시작 화면도 있어요.",
+    macSafari: "Mac의 Safari에서는 파일 → Dock에 추가.",
+    other: "이 브라우저에는 페이지를 설치하는 버튼이 없어요. Chrome과 Edge는 주소창에 설치 버튼이 있고, Android에서는 메뉴의 '앱 설치'예요.",
   },
   share: {
     usage: "사용법: share [1d|7d|30d]   (기본 7d)",
