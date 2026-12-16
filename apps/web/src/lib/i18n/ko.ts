@@ -152,6 +152,8 @@ export const ko: Messages = {
     whois: "RDAP로 등록 정보 조회",
     check: "다들 안 되나, 나만 안 되나? 엣지와 여기서 동시에 접속",
     ping: "가장 가까운 엣지까지 WebSocket 왕복: 지연, 지터, 손실",
+    speed: "Cloudflare까지의 다운로드, 업로드, 지연과 그걸로 할 수 있는 것",
+    reach: "이 브라우저에서 Google, YouTube, ChatGPT 같은 큰 사이트에 접속되나요?",
     tls: "TLS 핸드셰이크: 양자 내성 키 교환, 암호 스위트, 지문",
     headers: "헤더 순서와 중간에 프록시가 추가한 것",
     share: "이 결과의 읽기 전용 링크. 기한이 지나면 자동 삭제",
@@ -227,6 +229,24 @@ export const ko: Messages = {
         ["ping 50", "5~100회까지"],
       ],
       notes: ["Ctrl+C로 중간에 멈출 수 있어요. 그래프의 ×는 돌아오지 않은 측정이에요."],
+    },
+    speed: {
+      about:
+        "빈 요청으로 지연과 지터를 잰 뒤, speed.cloudflare.com과 파일을 다운로드·업로드해요. 파일은 전송 시간을 잴 수 있을 만큼 길어질 때까지 키워요. 다운로드 중에도 지연을 다시 재는데, 크게 오르면 회선에 버퍼블로트가 있어서 뭔가 다운로드할 때마다 통화와 게임이 끊겨요.",
+      examples: [
+        ["speed", "전체 테스트, 약 15초"],
+        ["speed quick", "작은 파일로, 모바일 데이터용"],
+      ],
+      notes: ["빠른 회선에서는 전체 테스트가 수백 MB를 쓸 수 있어요. speed quick은 약 40 MB 이내예요. Ctrl+C로 멈출 수 있어요.", "속도는 각 전송의 90번째 백분위수로, Cloudflare 자체 테스트와 같은 방식이에요."],
+    },
+    reach: {
+      about:
+        "이 브라우저에서 각 사이트로 동시에 새 연결을 열고 DNS, TCP, TLS를 포함해 시간을 재요. 오류 페이지라도 응답이 오면 접속되는 것으로 보고, 네트워크 수준에서 실패할 때만 차단으로 판단해요. 바이두와 빌리빌리는 비교용이에요. 중국 만리방화벽에 다른 사이트가 막혀도 이 둘은 접속돼요.",
+      examples: [
+        ["reach", "17개 사이트 전부"],
+        ["sites", "같은 명령"],
+      ],
+      notes: ["평소 방문할 때처럼 각 사이트에 내 IP가 보여요. 광고·추적 차단기가 이 브라우저에서만 Facebook 등을 막을 수 있는데, check <host>로 구별할 수 있어요."],
     },
     tls: {
       about:
@@ -491,6 +511,50 @@ export const ko: Messages = {
     loss: "손실",
     noSocket: "엣지로 WebSocket을 열 수 없어요",
   },
+  speed: {
+    label: "speed",
+    via: (host, colo) => `${host}${colo ? ` · 엣지 ${colo}` : ""}`,
+    quick: "빠른 테스트",
+    latency: "지연",
+    jitter: "지터",
+    download: "다운로드",
+    upload: "업로드",
+    loaded: "부하 시 지연",
+    data: "사용량",
+    usage: "사용법: speed [quick]     quick은 작은 파일로, 모바일 데이터용",
+    unreachable: "speed.cloudflare.com에 연결할 수 없어요",
+    verdicts: {
+      stream4k: "4K 스트리밍에 충분히 빨라요(25 Mbps 이상)",
+      streamHd: "HD 영상은 문제없어요. 4K는 25 Mbps가 필요해요",
+      streamLow: "다운로드가 5 Mbps 미만: 영상이 저화질로 떨어져요",
+      callsOk: "영상 통화에 좋아요: 업로드가 충분하고 지연이 안정적이에요",
+      callsUpload: "업로드가 3 Mbps 미만: 영상 통화에서 상대에게 보이는 화면이 흐려지거나 멈출 수 있어요",
+      callsLatency: "지연이 높거나 불안정해요: 통화가 늦거나 끊길 수 있어요",
+      gamingGood: "온라인 게임에 좋아요: 지연이 낮고 안정적이에요",
+      gamingOk: "대부분의 게임은 할 만해요. 빠른 슈팅 게임에서는 지연이 느껴질 수 있어요",
+      gamingBad: "실시간 게임에는 지연이 너무 높거나 흔들려요",
+      bloatHigh: (ms) =>
+        `회선이 바쁠 때 지연이 ${ms} ms 올라가요: 버퍼블로트예요. 뭔가 다운로드할 때마다 통화와 게임이 끊겨요. SQM(스마트 큐 관리)을 지원하는 공유기로 해결할 수 있어요`,
+      bloatSome: (ms) => `부하 시 지연이 ${ms} ms 올라가요: 약한 버퍼블로트`,
+      bloatNone: "부하 시에도 지연이 안정적이에요: 버퍼블로트 없음",
+    },
+  },
+  reach: {
+    label: "reach",
+    sites: (done, total) => `이 브라우저에서 ${done}/${total}개 사이트`,
+    groups: { web: "검색과 영상", ai: "AI와 개발", social: "소셜과 메신저", cn: "중국 본토(비교용)" },
+    blocked: "차단됨",
+    timedOut: "시간 초과",
+    verdicts: {
+      none: "아무 응답도 없어요: 이 브라우저가 오프라인이거나, 모든 외부 요청이 막혀 있어요",
+      firewall: (names) =>
+        `차단됨: ${names}. 중국 사이트는 접속돼요. 중국 만리방화벽의 패턴이고, VPN으로 우회할 수 있어요`,
+      all: (n) => `${n}개 사이트 모두 응답했어요`,
+      some: (names) =>
+        `여기서 접속 안 됨: ${names}. check <host>는 Cloudflare에서도 접속해서, 내 쪽 차단인지 사이트 장애인지 구별해요`,
+      slow: (names) => `연결이 느림: ${names}`,
+    },
+  },
   share: {
     usage: "사용법: share [1d|7d|30d]   (기본 7d)",
     nothing: "공유할 것이 없어요: 연결 정보 없음",
@@ -533,6 +597,8 @@ export const ko: Messages = {
     whois: "RDAP (rdap.org로 부트스트랩)",
     check: "내 엣지의 Worker에서 보낸 요청을 이 브라우저의 요청과 비교",
     ping: "내 엣지의 Worker에서 동작하는 WebSocket 에코",
+    speed: "speed.cloudflare.com, Cloudflare 자체 속도 테스트의 엔드포인트",
+    reach: "이 브라우저에서 각 사이트로 보내는 아주 작은 no-cors 요청",
     share: "Workers KV, 리포트마다 따로 만료",
     stack: "구성",
     stackWhat: "AshlarJS + AshlarUI (Solid 2) · 서비스 바인딩으로 연결한 Worker 두 개",

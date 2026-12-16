@@ -152,6 +152,8 @@ export const ja: Messages = {
     whois: "RDAP で登録情報を照会",
     check: "みんな繋がらない？それとも自分だけ？エッジとここから同時にアクセス",
     ping: "最寄りのエッジまでの WebSocket 往復：遅延、ジッター、ロス",
+    speed: "Cloudflare までのダウンロード、アップロード、遅延と、それで何ができるか",
+    reach: "このブラウザから Google、YouTube、ChatGPT などの大手サイトに繋がる？",
     tls: "TLS ハンドシェイク：耐量子鍵交換、暗号スイート、フィンガープリント",
     headers: "ヘッダーの順序と、途中でプロキシが追加したもの",
     share: "この結果の閲覧専用リンク。期限が来ると自動で消えます",
@@ -227,6 +229,24 @@ export const ja: Messages = {
         ["ping 50", "5〜100 回まで指定可能"],
       ],
       notes: ["Ctrl+C で途中で止められます。グラフの × は返ってこなかった計測です。"],
+    },
+    speed: {
+      about:
+        "空のリクエストで遅延とジッターを計り、次に speed.cloudflare.com とファイルをダウンロード・アップロードします。ファイルは転送時間を計れる長さになるまで大きくしていきます。ダウンロード中にも遅延を計り、大きく上がるなら回線にバッファブロートがあり、何かをダウンロードするたびに通話やゲームが途切れます。",
+      examples: [
+        ["speed", "フルテスト、約 15 秒"],
+        ["speed quick", "小さいファイルで、モバイル回線向け"],
+      ],
+      notes: ["速い回線ではフルテストで数百 MB 使うことがあります。speed quick は約 40 MB 以内です。Ctrl+C で止められます。", "速度は各転送の 90 パーセンタイルで、Cloudflare 自身のテストと同じ方法です。"],
+    },
+    reach: {
+      about:
+        "このブラウザから各サイトへ同時に新しい接続を開き、DNS・TCP・TLS を含めて時間を計ります。エラーページでも応答があれば到達可能とみなし、ネットワークレベルで失敗したときだけブロックと判断します。百度と bilibili は比較用で、中国のグレートファイアウォールで他がブロックされても繋がります。",
+      examples: [
+        ["reach", "全 17 サイト"],
+        ["sites", "同じ"],
+      ],
+      notes: ["普段の閲覧と同じく、各サイトにはあなたの IP が見えます。広告・トラッカーブロッカーがこのブラウザだけで Facebook などをブロックすることがあり、check <host> で見分けられます。"],
     },
     tls: {
       about:
@@ -492,6 +512,50 @@ export const ja: Messages = {
     loss: "ロス",
     noSocket: "エッジへの WebSocket を開けませんでした",
   },
+  speed: {
+    label: "speed",
+    via: (host, colo) => `${host}${colo ? ` · エッジ ${colo}` : ""}`,
+    quick: "クイック",
+    latency: "遅延",
+    jitter: "ジッター",
+    download: "ダウンロード",
+    upload: "アップロード",
+    loaded: "負荷時の遅延",
+    data: "通信量",
+    usage: "使い方：speed [quick]     quick は小さいファイルで、モバイル回線向け",
+    unreachable: "speed.cloudflare.com に接続できません",
+    verdicts: {
+      stream4k: "4K ストリーミングに十分な速さです（25 Mbps 以上）",
+      streamHd: "HD 動画は問題なし。4K には 25 Mbps 必要です",
+      streamLow: "下りが 5 Mbps 未満：動画は低画質になります",
+      callsOk: "ビデオ通話に向いています：上りが十分で、遅延も安定",
+      callsUpload: "上りが 3 Mbps 未満：ビデオ通話で相手に届く映像がぼやけたり止まったりするかもしれません",
+      callsLatency: "遅延が大きいか不安定：通話が遅れたり途切れたりするかもしれません",
+      gamingGood: "オンラインゲームに向いています：遅延が小さく安定",
+      gamingOk: "たいていのゲームは遊べますが、速いシューターでは遅れを感じるかもしれません",
+      gamingBad: "リアルタイムのゲームには遅延が大きすぎるか、ぶれが大きすぎます",
+      bloatHigh: (ms) =>
+        `回線が混むと遅延が ${ms} ms 上がります：バッファブロートです。何かをダウンロードするたびに通話やゲームが途切れます。SQM（スマートキュー管理）対応のルーターで解消できます`,
+      bloatSome: (ms) => `負荷時に遅延が ${ms} ms 上がります：軽いバッファブロート`,
+      bloatNone: "負荷時も遅延は安定：バッファブロートなし",
+    },
+  },
+  reach: {
+    label: "reach",
+    sites: (done, total) => `このブラウザから ${done}/${total} サイト`,
+    groups: { web: "検索と動画", ai: "AI と開発", social: "SNS とメッセージ", cn: "中国本土（比較用）" },
+    blocked: "ブロック",
+    timedOut: "タイムアウト",
+    verdicts: {
+      none: "どこからも応答がありません：このブラウザがオフラインか、外部へのリクエストがすべてブロックされています",
+      firewall: (names) =>
+        `ブロック：${names}。中国のサイトは繋がります。中国のグレートファイアウォールのパターンで、VPN で回避できます`,
+      all: (n) => `${n} サイトすべてが応答しました`,
+      some: (names) =>
+        `ここから繋がりません：${names}。check <host> なら Cloudflare からも試して、こちら側のブロックかサイトのダウンかを見分けます`,
+      slow: (names) => `接続が遅い：${names}`,
+    },
+  },
   share: {
     usage: "使い方：share [1d|7d|30d]   （既定は 7d）",
     nothing: "共有できるものがありません：接続情報がありません",
@@ -534,6 +598,8 @@ export const ja: Messages = {
     whois: "RDAP（rdap.org でブートストラップ）",
     check: "あなたのエッジの Worker からのアクセスを、このブラウザからのアクセスと比較",
     ping: "あなたのエッジの Worker での WebSocket エコー",
+    speed: "speed.cloudflare.com（Cloudflare 自身の速度テストのエンドポイント）",
+    reach: "このブラウザから各サイトへの小さな no-cors リクエスト",
     share: "Workers KV、レポートごとに期限切れで消去",
     stack: "構成",
     stackWhat: "AshlarJS + AshlarUI（Solid 2）· サービスバインディングでつないだ 2 つの Worker",

@@ -55,3 +55,10 @@ export function pingStats(values: ReadonlyArray<number | null>): PingStats | nul
     loss: ((values.length - got.length) / values.length) * 100,
   };
 }
+
+/** 142 MB, 980 kB. Decimal units, as network speeds are. */
+export function formatBytes(bytes: number): string {
+  if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(2)} GB`;
+  if (bytes >= 1e6) return `${Math.round(bytes / 1e6)} MB`;
+  return `${Math.round(bytes / 1e3)} kB`;
+}

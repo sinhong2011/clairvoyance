@@ -57,7 +57,7 @@ token template).
 
 ## Terminal commands
 
-`help [command]` · `tour` · `whoami` · `probe` · `whois <ip|asn|domain>` · `check <url>` · `ping [n]` · `tls` ·
+`help [command]` · `tour` · `whoami` · `probe` · `whois <ip|asn|domain>` · `check <url>` · `ping [n]` · `speed [quick]` · `reach` · `tls` ·
 `headers` · `share [1d|7d|30d]` · `unshare [id]` · `country` · `curl` · `copy` · `theme` ·
 `lang [code]` · `privacy` · `webrtc` · `dns` · `fingerprint` · `font` · `history` · `clear` · `about` — plus ⌘K palette, ↑↓ history, Tab completion, Ctrl+C cancel,
 Ctrl+L clear.
@@ -85,6 +85,17 @@ What the Cloudflare-specific ones read:
 - `ping`: WebSocket round trips to the nearest edge with min/avg/max, jitter and loss, and a
   sparkline. The echo runs in the Worker itself, not a Durable Object, because a Durable
   Object lives in one place and would measure the distance to it instead.
+- `speed`: Cloudflare's own test endpoints on `speed.cloudflare.com` (`__down`, `__up`),
+  called from the browser. They send `Timing-Allow-Origin: *`, so Resource Timing gives each
+  request's timeline, and `Server-Timing` lets idle latency leave out the server's own time.
+  Files grow (100 kB → 100 MB down, → 25 MB up) until a transfer is long enough to time; the
+  speed is the 90th percentile of those, as Cloudflare reports it. Latency is sampled again
+  during the downloads to show bufferbloat. `speed quick` stays under about 40 MB for metered
+  connections.
+- `reach`: no-cors requests from the browser for something tiny on 17 sites (Google, YouTube,
+  ChatGPT, Claude, GitHub, X, Telegram …, with Baidu and Bilibili as a mainland China
+  reference). Any HTTP answer counts as reachable; only a network-level failure is a block.
+  Most of the list blocked while the Chinese sites answer reads as the Great Firewall.
 - `share`: stores a trimmed copy of the session (IP, location, probes, findings) for 1, 7 or
   30 days and copies the `/r/:id` link. The delete token stays in this browser's
   `localStorage` (`clairvoyance:reports`); `unshare` uses it.
@@ -157,7 +168,8 @@ domain; without it they use the request's origin.
 
 Below `md` the terminal and the inspector are tabs that each fill the window, and on touch
 screens a key bar sits above the keyboard: Tab, ↑, ↓, ^C, clear, and quick commands
-(`whoami`, `probe`, `privacy`, `dns`, `fingerprint`, `check`, `ping`, `tls`, `help`). Its
+(`whoami`, `probe`, `privacy`, `dns`, `fingerprint`, `check`, `speed`, `reach`, `ping`, `tls`,
+`help`). Its
 buttons never take focus from the input, so the keyboard stays up. The window follows
 `visualViewport` (iOS keeps the layout viewport when the keyboard opens) and the viewport
 asks Android to resize for the keyboard; safe-area insets keep it clear of the notch and the

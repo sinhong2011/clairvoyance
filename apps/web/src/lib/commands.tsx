@@ -16,6 +16,7 @@ import { countryName, flag, formatBps } from "./format";
 import { errorText, LOCALE_NAMES, LOCALES, locale, setLocale, t, tNow, toLocale, type Messages } from "./i18n";
 import type { Detail } from "./i18n/en";
 import { rich } from "./i18n/rich";
+import { runReach, runSpeed } from "./net-commands";
 import { describeError, probeV4, probeV6, readBrowser, type BrowserInfo, type Check, type ProbeState } from "./probe";
 import type { Command, IO, Task, Tone } from "./terminal";
 import { FAMILIES, swatch, type Family } from "./themes";
@@ -181,7 +182,7 @@ async function probe(session: Session, io: IO) {
 // ---------- shared ----------
 
 /** A findings block, worked out again as it renders so it follows a language switch. */
-function printFindings(io: IO, findings: (m: Messages) => Finding[]) {
+export function printFindings(io: IO, findings: (m: Messages) => Finding[]) {
   if (!findings(tNow()).length) return;
   io.blank();
   io.print((m) => m.probe.findings, "dim");
@@ -711,6 +712,20 @@ export function createCommands(session: Session): Command[] {
       run: (args, io) => runPing(args, io),
     },
     {
+      name: "speed",
+      args: "[quick]",
+      summary: () => t().cmd.speed,
+      aliases: ["speedtest"],
+      complete: () => ["quick"],
+      run: (args, io) => runSpeed(args, io),
+    },
+    {
+      name: "reach",
+      summary: () => t().cmd.reach,
+      aliases: ["sites"],
+      run: (_args, io) => runReach(io),
+    },
+    {
       name: "tls",
       summary: () => t().cmd.tls,
       aliases: ["pq"],
@@ -813,6 +828,8 @@ export function createCommands(session: Session): Command[] {
           ["whois", (m) => m.about.whois],
           ["check", (m) => m.about.check],
           ["ping", (m) => m.about.ping],
+          ["speed", (m) => m.about.speed],
+          ["reach", (m) => m.about.reach],
           ["share", (m) => m.about.share],
           ["webrtc", (m) => m.about.webrtc],
           ["dns", (m) => m.about.dns],

@@ -164,6 +164,8 @@ export const en = {
     whois: "registry record over RDAP",
     check: "down for everyone, or just you? fetch it from the edge and from here",
     ping: "WebSocket round trips to the nearest edge: latency, jitter, loss",
+    speed: "download, upload and latency to Cloudflare, and what they are good for",
+    reach: "can this browser reach Google, YouTube, ChatGPT and other big sites?",
     tls: "the TLS handshake: post-quantum key exchange, cipher, fingerprint",
     headers: "header order and anything a proxy added on the way",
     share: "a read-only link to these results that expires on its own",
@@ -240,6 +242,24 @@ export const en = {
         ["ping 50", "anywhere from 5 to 100"],
       ],
       notes: ["Ctrl+C stops it early. × in the chart is a sample that never came back."],
+    },
+    speed: {
+      about:
+        "Measures latency and jitter with empty requests, then downloads and uploads files against speed.cloudflare.com, growing them until a transfer takes long enough to time. Latency is measured again while downloading: if it rises a lot, the line has bufferbloat, and calls stutter whenever something else downloads.",
+      examples: [
+        ["speed", "the full test, about 15 seconds"],
+        ["speed quick", "smaller files, for mobile data"],
+      ],
+      notes: ["On a fast line the full test can move a few hundred MB; speed quick stays under about 40 MB. Ctrl+C stops it.", "Speeds are the 90th percentile of the transfers, as Cloudflare's own test reports them."],
+    },
+    reach: {
+      about:
+        "Opens a fresh connection from this browser to every site at once and times it, DNS, TCP and TLS included. Any answer counts, even an error page: only a network-level failure means blocked. Baidu and Bilibili are a reference: they answer where mainland China's firewall blocks the others.",
+      examples: [
+        ["reach", "all 17 sites"],
+        ["sites", "the same"],
+      ],
+      notes: ["Each site sees your IP, as with any visit. An ad or tracker blocker can block Facebook and others in this browser only: check <host> tells the two apart."],
     },
     tls: {
       about:
@@ -505,6 +525,50 @@ export const en = {
     loss: "loss",
     noSocket: "could not open a WebSocket to the edge",
   },
+  speed: {
+    label: "speed",
+    via: (host: string, colo: string | null) => `${host}${colo ? ` · edge ${colo}` : ""}`,
+    quick: "quick",
+    latency: "latency",
+    jitter: "jitter",
+    download: "download",
+    upload: "upload",
+    loaded: "under load",
+    data: "data used",
+    usage: "usage: speed [quick]     quick uses smaller files, for mobile data",
+    unreachable: "could not reach speed.cloudflare.com",
+    verdicts: {
+      stream4k: "fast enough for 4K streaming (25 Mbps and up)",
+      streamHd: "fine for HD video; 4K wants 25 Mbps",
+      streamLow: "under 5 Mbps down: video will drop to low quality",
+      callsOk: "good for video calls: enough upload, steady latency",
+      callsUpload: "under 3 Mbps up: your side of a video call may blur or freeze",
+      callsLatency: "latency is high or unsteady: calls may lag or break up",
+      gamingGood: "good for online games: low, steady latency",
+      gamingOk: "playable for most games; fast shooters may feel the delay",
+      gamingBad: "latency is too high or jumpy for real-time games",
+      bloatHigh: (ms: number) =>
+        `latency rises ${ms} ms when the line is busy: bufferbloat. Calls and games stutter whenever something downloads; a router with SQM (smart queue management) fixes it`,
+      bloatSome: (ms: number) => `latency rises ${ms} ms under load: some bufferbloat`,
+      bloatNone: "latency stays steady under load: no bufferbloat",
+    },
+  },
+  reach: {
+    label: "reach",
+    sites: (done: number, total: number) => `${done}/${total} sites from this browser`,
+    groups: { web: "search & video", ai: "AI & developers", social: "social & messaging", cn: "mainland China (reference)" },
+    blocked: "blocked",
+    timedOut: "timed out",
+    verdicts: {
+      none: "nothing answered: this browser is offline, or something blocks every outside request",
+      firewall: (names: string) =>
+        `blocked: ${names}, while Chinese sites answer. That is the pattern of mainland China's Great Firewall; a VPN gets around it`,
+      all: (n: number) => `all ${n} sites answered`,
+      some: (names: string) =>
+        `not reachable from here: ${names}. check <host> asks Cloudflare too, to tell a block on your side from a site that is down`,
+      slow: (names: string) => `slow to connect: ${names}`,
+    },
+  },
   share: {
     usage: "usage: share [1d|7d|30d]   (default 7d)",
     nothing: "nothing to share: no connection details",
@@ -547,6 +611,8 @@ export const en = {
     whois: "RDAP, bootstrapped by rdap.org",
     check: "a fetch from the Worker at your edge, compared with one from this browser",
     ping: "WebSocket echo in the Worker at your edge",
+    speed: "speed.cloudflare.com, the endpoints of Cloudflare's own speed test",
+    reach: "tiny no-cors requests from this browser to each site",
     share: "Workers KV, each report expiring on its own",
     stack: "stack",
     stackWhat: "AshlarJS + AshlarUI on Solid 2 · two Workers joined by a service binding",

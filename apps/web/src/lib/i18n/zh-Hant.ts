@@ -152,6 +152,8 @@ export const zhHant: Messages = {
     whois: "透過 RDAP 查詢註冊資料",
     check: "是大家都連不上，還是只有你？從邊緣節點和這裡各連一次",
     ping: "到最近邊緣節點的 WebSocket 往返：延遲、抖動、遺失率",
+    speed: "到 Cloudflare 的下載、上傳和延遲，以及夠不夠用",
+    reach: "這個瀏覽器連得上 Google、YouTube、ChatGPT 這些大網站嗎？",
     tls: "TLS 交握：抗量子金鑰交換、加密套件、指紋",
     headers: "標頭順序，以及代理在途中加上的東西",
     share: "產生這些結果的唯讀連結，到期自動刪除",
@@ -227,6 +229,24 @@ export const zhHant: Messages = {
         ["ping 50", "可以是 5 到 100 次"],
       ],
       notes: ["Ctrl+C 可以提前停止。圖上的 × 代表那次取樣沒有回來。"],
+    },
+    speed: {
+      about:
+        "先用空的請求量延遲和抖動，再對 speed.cloudflare.com 下載和上傳檔案，檔案會逐步加大，直到傳輸時間長到量得準。下載時會再量一次延遲：如果延遲大幅上升，代表線路有 bufferbloat（緩衝膨脹），只要有東西在下載，通話和遊戲就會卡。",
+      examples: [
+        ["speed", "完整測試，約 15 秒"],
+        ["speed quick", "用較小的檔案，適合行動數據"],
+      ],
+      notes: ["線路快的話，完整測試可能用掉幾百 MB；speed quick 約 40 MB 以內。Ctrl+C 可以停止。", "速度取各次傳輸的第 90 百分位數，和 Cloudflare 自己的測速方式相同。"],
+    },
+    reach: {
+      about:
+        "從這個瀏覽器同時對每個網站開一條新連線並計時，包含 DNS、TCP 和 TLS。只要有回應就算連得上，錯誤頁面也算；只有網路層的失敗才代表被擋。百度和嗶哩嗶哩是對照組：其他網站被中國防火長城擋住時，它們仍然連得上。",
+      examples: [
+        ["reach", "全部 17 個網站"],
+        ["sites", "同上"],
+      ],
+      notes: ["和平常瀏覽一樣，每個網站都會看到你的 IP。廣告或追蹤阻擋器可能只在這個瀏覽器擋掉 Facebook 等網站：用 check <host> 可以分辨。"],
     },
     tls: {
       about:
@@ -489,6 +509,50 @@ export const zhHant: Messages = {
     loss: "遺失",
     noSocket: "無法開啟到邊緣節點的 WebSocket",
   },
+  speed: {
+    label: "speed",
+    via: (host, colo) => `${host}${colo ? ` · 邊緣節點 ${colo}` : ""}`,
+    quick: "快速",
+    latency: "延遲",
+    jitter: "抖動",
+    download: "下載",
+    upload: "上傳",
+    loaded: "負載下延遲",
+    data: "用量",
+    usage: "用法：speed [quick]     quick 用較小的檔案，適合行動數據",
+    unreachable: "連不上 speed.cloudflare.com",
+    verdicts: {
+      stream4k: "夠快，可以看 4K 串流（25 Mbps 以上）",
+      streamHd: "看 HD 影片沒問題；4K 需要 25 Mbps",
+      streamLow: "下載不到 5 Mbps：影片會降到低畫質",
+      callsOk: "適合視訊通話：上傳足夠，延遲穩定",
+      callsUpload: "上傳不到 3 Mbps：視訊通話時對方看到的畫面可能模糊或凍結",
+      callsLatency: "延遲偏高或不穩：通話可能延遲或斷斷續續",
+      gamingGood: "適合線上遊戲：延遲低又穩定",
+      gamingOk: "大多數遊戲都能玩；快節奏的射擊遊戲可能感覺得到延遲",
+      gamingBad: "延遲太高或跳動太大，不適合即時遊戲",
+      bloatHigh: (ms) =>
+        `線路忙碌時延遲上升 ${ms} ms：有 bufferbloat。只要有東西在下載，通話和遊戲就會卡；支援 SQM（智慧佇列管理）的路由器可以解決`,
+      bloatSome: (ms) => `負載下延遲上升 ${ms} ms：有輕微的 bufferbloat`,
+      bloatNone: "負載下延遲依然穩定：沒有 bufferbloat",
+    },
+  },
+  reach: {
+    label: "reach",
+    sites: (done, total) => `從這個瀏覽器連 ${done}/${total} 個網站`,
+    groups: { web: "搜尋與影音", ai: "AI 與開發", social: "社群與通訊", cn: "中國大陸（對照）" },
+    blocked: "被擋",
+    timedOut: "逾時",
+    verdicts: {
+      none: "全部沒有回應：這個瀏覽器離線了，或有東西擋掉所有對外請求",
+      firewall: (names) =>
+        `被擋：${names}，中國網站卻連得上。這是中國防火長城的特徵；用 VPN 可以繞過`,
+      all: (n) => `${n} 個網站全部有回應`,
+      some: (names) =>
+        `這裡連不上：${names}。check <host> 會再從 Cloudflare 連一次，分辨是你這邊被擋還是網站掛了`,
+      slow: (names) => `連線很慢：${names}`,
+    },
+  },
   share: {
     usage: "用法：share [1d|7d|30d]   （預設 7d）",
     nothing: "沒有可分享的內容：沒有連線資訊",
@@ -531,6 +595,8 @@ export const zhHant: Messages = {
     whois: "RDAP，由 rdap.org 引導",
     check: "從你所在邊緣節點的 Worker 發出請求，和這個瀏覽器的結果比對",
     ping: "你所在邊緣節點的 Worker 裡的 WebSocket 回音",
+    speed: "speed.cloudflare.com，Cloudflare 自家測速用的端點",
+    reach: "從這個瀏覽器對每個網站送出極小的 no-cors 請求",
     share: "Workers KV，每份報告各自到期",
     stack: "技術",
     stackWhat: "AshlarJS + AshlarUI，基於 Solid 2 · 兩個以服務綁定相連的 Worker",
