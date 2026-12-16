@@ -18,6 +18,7 @@ import type { Detail } from "./i18n/en";
 import { rich } from "./i18n/rich";
 import { runInstall } from "./install-command";
 import { runReach, runSpeed } from "./net-commands";
+import { runFetch } from "./fetch-command";
 import { runGping, runTrace } from "./world-commands";
 import { describeError, probeV4, probeV6, readBrowser, type BrowserInfo, type Check, type ProbeState } from "./probe";
 import type { Command, IO, Task, Tone } from "./terminal";
@@ -662,6 +663,14 @@ export function createCommands(session: Session): Command[] {
       summary: () => t().cmd.whoami,
       aliases: ["ip"],
       run: (_args, io) => printConnection(io, session.connection()),
+    },
+    {
+      name: "fetch",
+      args: "[--no-ip] [--copy]",
+      summary: () => t().cmd.fetch,
+      aliases: ["neofetch", "fastfetch"],
+      complete: () => ["--no-ip", "--copy"],
+      run: (args, io) => runFetch(session, args, io),
     },
     {
       name: "probe",

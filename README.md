@@ -57,7 +57,7 @@ token template).
 
 ## Terminal commands
 
-`help [command]` · `tour` · `whoami` · `probe` · `whois <ip|asn|domain>` · `check <url>` · `ping [n]` · `speed [quick]` · `reach` · `gping [host] [from <place>]` · `trace [host] [from <place>]` · `tls` ·
+`help [command]` · `tour` · `whoami` · `fetch [--no-ip] [--copy]` · `probe` · `whois <ip|asn|domain>` · `check <url>` · `ping [n]` · `speed [quick]` · `reach` · `gping [host] [from <place>]` · `trace [host] [from <place>]` · `tls` ·
 `headers` · `share [1d|7d|30d]` · `unshare [id]` · `country` · `curl` · `copy` · `theme` ·
 `lang [code]` · `privacy` · `webrtc` · `dns` · `fingerprint` · `font` · `install` · `history` · `clear` · `about` — plus ⌘K palette, ↑↓ history, Tab completion, Ctrl+C cancel,
 Ctrl+L clear.
@@ -96,6 +96,11 @@ What the Cloudflare-specific ones read:
   ChatGPT, Claude, GitHub, X, Telegram …, with Baidu and Bilibili as a mainland China
   reference). Any HTTP answer counts as reachable; only a network-level failure is a block.
   Most of the list blocked while the Chinese sites answer reads as the Great Firewall.
+- `fetch` (also `neofetch`): everything above on one screen beside the logo, neofetch style:
+  address, network, location, edge, TLS, browser and OS (from the user agent), screen, GPU,
+  browser ID, theme and font, with a row of the theme's colours. It sends nothing; it only shows
+  what the other checks already found. `--no-ip` hides every address for a screenshot, and
+  `--copy` copies it as aligned text with a block-character eye.
 - `gping` / `trace`: not Cloudflare. The browser calls the [Globalping](https://globalping.io)
   API directly (it allows CORS), so each visitor spends their own allowance of 250 probe runs
   an hour. `gping` pings from nine probes spread over the continents, `trace` runs an MTR from
@@ -174,7 +179,7 @@ domain; without it they use the request's origin.
 
 Below `md` the terminal and the inspector are tabs that each fill the window, and on touch
 screens a key bar sits above the keyboard: Tab, ↑, ↓, ^C, clear, and quick commands
-(`whoami`, `probe`, `privacy`, `dns`, `fingerprint`, `check`, `speed`, `reach`, `ping`, `gping`, `trace`,
+(`whoami`, `fetch`, `probe`, `privacy`, `dns`, `fingerprint`, `check`, `speed`, `reach`, `ping`, `gping`, `trace`,
 `tls`, `help`). Its
 buttons never take focus from the input, so the keyboard stays up. The window follows
 `visualViewport` (iOS keeps the layout viewport when the keyboard opens) and the viewport
