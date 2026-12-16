@@ -116,6 +116,19 @@ body {
   height: 100%;
 }
 
+/*
+ * Space kept clear of the notch, the Dynamic Island and the home indicator. These are only
+ * non-zero when the page fills the screen (viewport-fit=cover), e.g. a home-screen web app.
+ * With the keyboard up, the keyboard covers the home indicator, so the bottom needs no room.
+ */
+:root {
+  --safe-top: max(0.25rem, env(safe-area-inset-top));
+  --safe-bottom: max(0.25rem, env(safe-area-inset-bottom));
+}
+:root[data-keyboard] {
+  --safe-bottom: 0.25rem;
+}
+
 body {
   background: var(--shell);
   color: var(--foreground);

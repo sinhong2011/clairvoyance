@@ -163,7 +163,10 @@ export function Workbench(props: { connection: Connection | null }) {
     const vv = window.visualViewport;
     const fit = () => {
       if (!vv) return;
-      document.documentElement.style.setProperty("--vvh", `${Math.round(vv.height)}px`);
+      const root = document.documentElement;
+      root.style.setProperty("--vvh", `${Math.round(vv.height)}px`);
+      // iOS keeps innerHeight when the keyboard opens; only the visual viewport shrinks.
+      root.toggleAttribute("data-keyboard", window.innerHeight - vv.height > 120);
       if (vv.offsetTop > 0) window.scrollTo(0, 0);
     };
     fit();
@@ -193,10 +196,10 @@ export function Workbench(props: { connection: Connection | null }) {
 
   return (
     <div class="canvas flex min-h-svh flex-col">
-      <main class="flex min-h-0 flex-1 flex-col px-[max(0.25rem,env(safe-area-inset-left))] pt-[max(0.25rem,env(safe-area-inset-top))] pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:p-6 lg:p-8">
+      <main class="flex min-h-0 flex-1 flex-col px-[max(0.25rem,env(safe-area-inset-left))] pt-(--safe-top) pb-(--safe-bottom) sm:p-6 lg:p-8">
         <h1 class="sr-only">{t().seo.h1}</h1>
-        {/* A phone gets the whole visible screen (above the keyboard); larger screens a floating window. */}
-        <WindowFrame class="mx-auto flex h-[calc(var(--vvh,100dvh)-0.5rem)] min-h-[22rem] w-full max-w-7xl sm:h-[calc(100svh-5rem)] sm:max-h-[60rem] sm:min-h-[34rem] lg:h-[calc(100svh-6rem)]">
+        {/* A phone gets the whole visible screen (above the keyboard, inside the safe area); larger screens a floating window. */}
+        <WindowFrame class="mx-auto flex h-[calc(var(--vvh,100dvh)-var(--safe-top)-var(--safe-bottom))] min-h-[22rem] w-full max-w-7xl sm:h-[calc(100svh-5rem)] sm:max-h-[60rem] sm:min-h-[34rem] lg:h-[calc(100svh-6rem)]">
           {/* The window's own bar holds what a page header would: name, command palette, light/dark. */}
           <WindowFrameBar>
             <WindowFrameTitle align="center" class="flex items-center gap-1.5">

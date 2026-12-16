@@ -1,5 +1,5 @@
 import { cn } from "@ashlar-ui/ui/lib/utils";
-import { createEffect, For, Show } from "solid-js";
+import { createEffect, For, onSettled, Show } from "solid-js";
 import { t } from "../lib/i18n";
 import { PromptText, type PromptParts, type Terminal } from "../lib/terminal";
 
@@ -15,6 +15,27 @@ export function TerminalPane(props: { terminal: Terminal; prompt: PromptParts; r
       scroller.scrollTop = scroller.scrollHeight;
     },
   );
+
+  // Stay on the input line when the pane changes size, e.g. when the on-screen keyboard opens,
+  // unless the reader has scrolled up to read older output.
+  let pinned = true;
+  const toBottom = () => {
+    scroller.scrollTop = scroller.scrollHeight;
+  };
+  onSettled(() => {
+    const onScroll = () => {
+      pinned = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 32;
+    };
+    const resized = new ResizeObserver(() => {
+      if (pinned) toBottom();
+    });
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    resized.observe(scroller);
+    return () => {
+      resized.disconnect();
+      scroller.removeEventListener("scroll", onScroll);
+    };
+  });
 
   const onKeyDown = (e: KeyboardEvent) => {
     const t = props.terminal;
@@ -115,6 +136,7 @@ export function TerminalPane(props: { terminal: Terminal; prompt: PromptParts; r
             value={props.terminal.draft()}
             onInput={(e) => props.terminal.setDraft(e.currentTarget.value)}
             onKeyDown={onKeyDown}
+            onFocus={toBottom}
             readonly={props.terminal.busy()}
             aria-label={t().term.input}
             autocomplete="off"
