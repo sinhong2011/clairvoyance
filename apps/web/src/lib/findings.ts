@@ -4,6 +4,7 @@
 import { hasProxyEvidence, type Connection } from "@clairvoyance/core";
 import { en, type Messages } from "./i18n/en";
 import type { BrowserInfo, ProbeState } from "./probe";
+import { isRelayEgress, sameExit } from "./relay";
 
 type FindingText = Messages["findings"];
 
@@ -122,7 +123,9 @@ export function analyze(
 
   if (v4ok && v6ok) {
     out.push({ tone: "ok", text: m.dualStack });
-    if (v4ok.loc && v6ok.loc && v4ok.loc !== v6ok.loc) {
+    // Both through the relay: it places each family on its own, nothing goes around it.
+    const bothRelayed = isRelayEgress(v4ok.ip) && isRelayEgress(v6ok.ip);
+    if (v4ok.loc && v6ok.loc && v4ok.loc !== v6ok.loc && !bothRelayed) {
       out.push({ tone: "warn", text: m.familySplit(v4ok.loc, v6ok.loc) });
     }
   } else if (v4ok && v6.status === "fail") {
@@ -135,13 +138,15 @@ export function analyze(
   // of the Worker, not a route difference worth reporting.
   if (c?.ip && !isLocalAddress(c.ip) && (v4ok || v6ok)) {
     const seen = [v4ok?.ip, v6ok?.ip].filter(Boolean);
-    if (!seen.includes(c.ip)) {
+    if (!seen.includes(c.ip) && !seen.some((ip) => sameExit(c.ip!, ip!))) {
       out.push({ tone: "warn", text: m.routeSplit(c.ip, seen.join(m.and)) });
     }
   }
 
   if (v4ok?.warp === "on" || v6ok?.warp === "on") {
     out.push({ tone: "info", text: m.warp });
+  } else if ([c?.ip, v4ok?.ip, v6ok?.ip].some(isRelayEgress)) {
+    out.push({ tone: "info", text: m.privateRelay });
   }
   if (browser?.webdriver) out.push({ tone: "warn", text: m.webdriver });
   if (browser?.gpc) out.push({ tone: "ok", text: m.gpc });

@@ -447,6 +447,7 @@ export const en = {
       `this page was loaded from ${page}, the probes left from ${probes}: traffic to different hosts takes different routes (proxy rules?)`,
     and: " and ",
     warp: "Cloudflare WARP is on for this connection",
+    privateRelay: "your traffic leaves through iCloud Private Relay: each site, and each probe, can see a different exit address, which is how the relay hides you",
     webdriver: "navigator.webdriver is set: this browser is being automated",
     gpc: "Global Privacy Control is on",
   },
@@ -630,6 +631,7 @@ export const en = {
       webrtcLeak: (ips: string) =>
         `WebRTC reveals ${ips}, which no request from this page left from: if you use a VPN or proxy, WebRTC is going around it`,
       webrtcClean: (ips: string) => `WebRTC shows only ${ips}, the address sites already see`,
+      webrtcSibling: (ips: string) => `WebRTC shows ${ips}: another exit of the network or relay sites already see, not your own address`,
       webrtcNoPublic: "WebRTC found no public address (STUN did not answer, or UDP is proxied)",
       lanExposed: (ips: string) => `WebRTC exposes your local address ${ips} to any page`,
       lanHidden: "local addresses are hidden behind mDNS names",
