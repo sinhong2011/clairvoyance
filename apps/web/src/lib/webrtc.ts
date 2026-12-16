@@ -7,6 +7,7 @@
 import type { Finding } from "./findings";
 import { isLocalAddress } from "./findings";
 import { en, type Messages } from "./i18n/en";
+import { sameExit } from "./relay";
 
 type Verdicts = Messages["privacy"]["verdicts"];
 
@@ -112,10 +113,15 @@ export function summarizeWebRTC(result: WebRTCResult, known: string[]) {
   const knownSet = new Set(known.filter(Boolean).map((ip) => ip.toLowerCase()));
   const addresses = result.candidates.filter((c) => !c.mdns && isIp(c.address) && c.address !== "0.0.0.0");
   const pub = [...new Set(addresses.filter((c) => !isLocalAddress(c.address)).map((c) => c.address.toLowerCase()))];
+  const unseen = pub.filter((ip) => !knownSet.has(ip));
+  /** Another exit of a network or relay a probe left from: Private Relay gives each connection its own. */
+  const isSibling = (ip: string) => [...knownSet].some((k) => sameExit(ip, k));
   return {
     publicSeen: pub,
-    /** Public addresses that none of the HTTP probes left from. */
-    leaked: pub.filter((ip) => !knownSet.has(ip)),
+    /** Public addresses that no HTTP probe left from, nor any exit of the same network or relay. */
+    leaked: unseen.filter((ip) => !isSibling(ip)),
+    /** Public addresses no probe left from, but in the same network or relay as one that did. */
+    siblings: unseen.filter(isSibling),
     lan: [...new Set(addresses.filter((c) => isLocalAddress(c.address)).map((c) => c.address))],
     mdns: result.candidates.some((c) => c.mdns),
   };
@@ -128,6 +134,7 @@ export function assessWebRTC(result: WebRTCResult, known: string[], v: Verdicts 
   const s = summarizeWebRTC(result, known);
   const out: Finding[] = [];
   if (s.leaked.length) out.push({ tone: "warn", text: v.webrtcLeak(s.leaked.join(", ")) });
+  else if (s.siblings.length) out.push({ tone: "ok", text: v.webrtcSibling(s.siblings.join(", ")) });
   else if (s.publicSeen.length) out.push({ tone: "ok", text: v.webrtcClean(s.publicSeen.join(", ")) });
   else out.push({ tone: "ok", text: v.webrtcNoPublic });
   if (s.lan.length) out.push({ tone: "warn", text: v.lanExposed(s.lan.join(", ")) });
