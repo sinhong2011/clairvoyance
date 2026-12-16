@@ -35,9 +35,10 @@ jobs:
           cache: true
           require-lockfile: true
 
+      # The build writes apps/web/file-routes.d.ts, which the typecheck needs.
+      - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm build
 
       - name: Dry-run deploy
         run: |
