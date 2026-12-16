@@ -5,7 +5,7 @@
 **Live: <https://clairvoyance.ashlarui.com>** · no sign-up, nothing to install (though it installs as an app)
 
 - **Who you look like:** your IP, ISP, location and Cloudflare edge as the server sees them (`whoami`), and everything on one screen in neofetch style (`fetch`).
-- **Leaks:** WebRTC, DNS and browser fingerprint tests (`privacy`), post-quantum TLS (`tls`), proxy and VPN headers (`headers`).
+- **Leaks & recon:** WebRTC, DNS and browser fingerprint tests (`privacy`), attacker-view browser recon with a stealth grade and open-port check (`hackme`), post-quantum TLS (`tls`), proxy and VPN headers (`headers`).
 - **Speed and Wi-Fi:** a speed test with bufferbloat, a Wi-Fi checkup that grades latency, jitter and loss, a live monitor to walk around with, and a Wi-Fi QR code maker (`speed`, `wifi`).
 - **Around the world:** ping and traceroute from probes on every continent (`gping`, `trace`), whois over RDAP, and "down for everyone or just me?" (`check`).
 - **Censorship:** can this browser reach Google, YouTube, ChatGPT and 14 more (`reach`).
@@ -67,7 +67,7 @@ token template).
 
 ## Terminal commands
 
-`help [command]` · `tour` · `whoami` · `fetch [--no-ip] [--copy]` · `probe` · `whois <ip|asn|domain>` · `check <url>` · `ping [n]` · `speed [quick]` · `wifi [speed|bloat|monitor|qr|pass|captive]` · `reach` · `gping [host] [from <place>]` · `trace [host] [from <place>]` · `tls` ·
+`help [command]` · `tour` · `whoami` · `fetch [--no-ip] [--copy]` · `probe` · `whois <ip|asn|domain>` · `check <url>` · `ping [n]` · `speed [quick]` · `hackme [--no-ip | ports [ipv4]]` · `wifi [speed|bloat|monitor|qr|pass|captive]` · `reach` · `gping [host] [from <place>]` · `trace [host] [from <place>]` · `tls` ·
 `headers` · `share [1d|7d|30d]` · `unshare [id]` · `country` · `curl` · `copy` · `theme` ·
 `lang [code]` · `privacy` · `webrtc` · `dns` · `fingerprint` · `font` · `install` · `history` · `clear` · `about` — plus ⌘K palette, ↑↓ history, Tab completion, Ctrl+C cancel,
 Ctrl+L clear.
@@ -102,6 +102,13 @@ What the Cloudflare-specific ones read:
   speed is the 90th percentile of those, as Cloudflare reports it. Latency is sampled again
   during the downloads to show bufferbloat. `speed quick` stays under about 40 MB for metered
   connections.
+- `hackme` (also `recon`, `audit`): attacker's-eye recon of everything a page can silently read
+  without asking — hardware, GPU, battery, camera/mic counts, pre-granted permissions, storage
+  quota, privacy flags, fingerprint stability and leaks — scored A to F with hardening tips.
+  Plain `hackme` runs 100% locally and sends nothing anywhere (`--no-ip` hides your IP for a
+  screenshot). `hackme ports [ipv4]` calls Shodan's public InternetDB (`internetdb.shodan.io`,
+  CORS open, no API key) straight from the browser to list passively observed open ports,
+  services, tags and known CVEs; nothing goes through our Workers.
 - `wifi`: a browser cannot read the network name, signal strength or channel, so it measures
   what you feel instead. Plain `wifi` sends 30 empty requests to `speed.cloudflare.com` and
   grades the link A to F by its worst of latency, jitter and loss, with Chrome and Android's
@@ -200,7 +207,7 @@ domain; without it they use the request's origin.
 
 Below `md` the terminal and the inspector are tabs that each fill the window, and on touch
 screens a key bar sits above the keyboard: Tab, ↑, ↓, ^C, clear, and quick commands
-(`whoami`, `fetch`, `probe`, `privacy`, `dns`, `fingerprint`, `check`, `wifi`, `speed`, `reach`, `ping`, `gping`, `trace`,
+(`whoami`, `fetch`, `probe`, `privacy`, `hackme`, `dns`, `fingerprint`, `check`, `wifi`, `speed`, `reach`, `ping`, `gping`, `trace`,
 `tls`, `help`). Its
 buttons never take focus from the input, so the keyboard stays up. The window follows
 `visualViewport` (iOS keeps the layout viewport when the keyboard opens) and the viewport

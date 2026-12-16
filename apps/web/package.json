@@ -28,6 +28,7 @@
     "@fontsource/maple-mono": "^5.3.1",
     "@fontsource/monaspace-neon": "^5.3.1",
     "@kobalte/core": "^2.1.0",
+    "@sinhong2011/solid-drawer": "^0.1.4",
     "@solidjs/meta": "^2.0.0",
     "@solidjs/router": "2.0.1",
     "@solidjs/web": "^2.0.5",

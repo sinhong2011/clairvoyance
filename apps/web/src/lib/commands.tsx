@@ -19,6 +19,7 @@ import { rich } from "./i18n/rich";
 import { runInstall } from "./install-command";
 import { runReach, runSpeed } from "./net-commands";
 import { runFetch } from "./fetch-command";
+import { runHackme, HACKME_SUBCOMMANDS } from "./hackme-command";
 import { runWifi, WIFI_SUBCOMMANDS } from "./wifi-command";
 import { runGping, runTrace } from "./world-commands";
 import { describeError, probeV4, probeV6, readBrowser, type BrowserInfo, type Check, type ProbeState } from "./probe";
@@ -563,13 +564,24 @@ const detailOf = (m: Messages, name: string): Detail | undefined => (m.detail as
 function runHelp(commands: Command[], args: string[], io: IO) {
   const name = args[0]?.toLowerCase();
   if (!name) {
-    io.kv(
-      commands.map((c) => [
-        c.name + (c.args ? ` ${c.args}` : ""),
-        () => `${c.summary()}${c.aliases?.length ? `  (${c.aliases.join(", ")})` : ""}`,
-        "dim",
-      ]),
-    );
+    io.node(() => (
+      <div class="term-line grid grid-cols-1 sm:grid-cols-[max-content_minmax(0,1fr)] sm:gap-x-[3ch]">
+        <For each={commands}>
+          {(c) => (
+            <>
+              <span class="whitespace-pre-wrap sm:whitespace-pre">
+                <span class="text-foreground">{c.name}</span>
+                {c.args ? <span class="tone-dim">{` ${c.args}`}</span> : null}
+              </span>
+              <span class="tone-dim min-w-0 pb-1.5 ps-3 whitespace-pre-wrap wrap-anywhere sm:pb-0 sm:ps-0">
+                {c.summary()}
+                {c.aliases?.length ? `  (${c.aliases.join(", ")})` : ""}
+              </span>
+            </>
+          )}
+        </For>
+      </div>
+    ));
     io.blank();
     io.print((m) => m.help.keys, "dim");
     io.print((m) => <span>{rich(m.help.more)}</span>, "dim");
@@ -732,8 +744,16 @@ export function createCommands(session: Session): Command[] {
       run: (args, io) => runSpeed(args, io),
     },
     {
+      name: "hackme",
+      args: "[--no-ip | ports [ip]]",
+      summary: () => t().cmd.hackme,
+      aliases: ["recon", "audit"],
+      complete: () => HACKME_SUBCOMMANDS,
+      run: (args, io) => runHackme(session, args, io),
+    },
+    {
       name: "wifi",
-      args: "[speed|bloat|monitor|qr|pass|captive]",
+      args: "[speed|monitor|qr|…]",
       summary: () => t().cmd.wifi,
       aliases: ["wlan"],
       complete: () => WIFI_SUBCOMMANDS,
@@ -870,6 +890,7 @@ export function createCommands(session: Session): Command[] {
           ["ping", (m) => m.about.ping],
           ["speed", (m) => m.about.speed],
           ["reach", (m) => m.about.reach],
+          ["hackme", (m) => m.about.hackme],
           ["wifi", (m) => m.about.wifi],
           ["gping", (m) => m.about.gping],
           ["trace", (m) => m.about.trace],
