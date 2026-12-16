@@ -7,6 +7,7 @@ import type { Terminal } from "../lib/terminal";
 /** Commands a thumb reaches for most. `check` takes an argument, so it is typed, not run. */
 const QUICK: Array<{ input: string; run: boolean }> = [
   { input: "whoami", run: true },
+  { input: "fetch", run: true },
   { input: "probe", run: true },
   { input: "privacy", run: true },
   { input: "dns", run: true },
