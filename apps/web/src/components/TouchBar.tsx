@@ -15,6 +15,8 @@ const QUICK: Array<{ input: string; run: boolean }> = [
   { input: "speed", run: true },
   { input: "reach", run: true },
   { input: "ping", run: true },
+  { input: "gping", run: true },
+  { input: "trace", run: true },
   { input: "tls", run: true },
   { input: "help", run: true },
 ];
