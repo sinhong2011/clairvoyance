@@ -2,12 +2,13 @@ import { bindings, defineConfig, triggers } from "cf/config";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
 // The API Worker. The web Worker reaches it through a service binding (no
-// public hop); it also answers on its own hostname for `curl`.
+// public hop). It has no public URL of its own: `curl` goes through the web
+// Worker's /ip and /api/ip.
 export default defineConfig({
   worker: {
     name: "clairvoyance-api",
     compatibilityDate: "2026-12-01",
-    workersDev: true,
+    workersDev: false,
     entrypoint,
     env: {
       // Sent as the User-Agent on upstream requests, so operators can reach us.
