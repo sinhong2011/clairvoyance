@@ -59,7 +59,7 @@ token template).
 
 `help [command]` · `tour` · `whoami` · `probe` · `whois <ip|asn|domain>` · `check <url>` · `ping [n]` · `speed [quick]` · `reach` · `tls` ·
 `headers` · `share [1d|7d|30d]` · `unshare [id]` · `country` · `curl` · `copy` · `theme` ·
-`lang [code]` · `privacy` · `webrtc` · `dns` · `fingerprint` · `font` · `history` · `clear` · `about` — plus ⌘K palette, ↑↓ history, Tab completion, Ctrl+C cancel,
+`lang [code]` · `privacy` · `webrtc` · `dns` · `fingerprint` · `font` · `install` · `history` · `clear` · `about` — plus ⌘K palette, ↑↓ history, Tab completion, Ctrl+C cancel,
 Ctrl+L clear.
 
 `tour` runs the main commands one at a time with a short explanation of each result (Enter
@@ -175,6 +175,31 @@ buttons never take focus from the input, so the keyboard stays up. The window fo
 asks Android to resize for the keyboard; safe-area insets keep it clear of the notch and the
 home indicator. The command line is 16px on touch screens so iOS does not zoom into it, and
 nothing takes focus on load, so the keyboard does not cover the first results.
+
+## Installing it (PWA)
+
+`ashlar({ pwa })` in `apps/web/vite.config.ts` writes the manifest and the service worker;
+`Document.tsx` links them.
+
+- **Manifest:** icons (`any`, and a full-bleed `maskable` one for Android), screenshots for
+  Chrome's install dialog, and shortcuts on the icon (`speed`, `reach`, `privacy`). A shortcut
+  opens `/?run=<command>`. Opened as an app the command runs; in a browser tab, where anyone
+  could have sent the link, it only waits on the command line. Only commands that share
+  nothing and take no arguments are allowed.
+- **iOS:** an `apple-touch-icon`, and launch screens for every iPhone and iPad size, both
+  orientations on iPad, light and dark (`public/splash/`, linked from `src/lib/splash.ts`).
+- **Service worker:** it precaches the app's scripts, styles and icons (about 1.3 MB). Fonts,
+  launch screens and screenshots load when used and are cached then. The home page is never
+  answered from a cache: it shows the visitor's own connection, so it is sent
+  `Cache-Control: private, no-store` and the worker waits for the network
+  (`networkTimeoutSeconds: 0`). Offline, it shows `public/offline.html`: plain HTML in the
+  visitor's language that reloads when the network is back.
+- **`install`:** the browser's install prompt where there is one (Chrome, Edge, Samsung
+  Internet), otherwise where the button is (iPhone and iPad: Share → Add to Home Screen; Safari
+  on a Mac: File → Add to Dock), plus whether offline is ready.
+
+`node scripts/pwa-assets.mjs` redraws the icons and launch screens from `public/favicon.svg`
+with headless Chrome (it needs `playwright-core`; see the script).
 
 ## Next (phase 2)
 

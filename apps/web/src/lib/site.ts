@@ -40,3 +40,14 @@ export function structuredData(origin: string, m: Messages["seo"] = en.seo, lang
     image: `${origin}/og.png`,
   };
 }
+
+/**
+ * Marks this server render as personal: it shows the visitor's own IP, so no
+ * cache (browser, proxy, or the app's service worker) may keep it. The
+ * service worker only stores pages it is allowed to.
+ */
+export function privateResponse() {
+  if (!isServer) return;
+  const event = getRequestEvent() as { response?: { headers: Headers; committed?: boolean } } | undefined;
+  if (event?.response && !event.response.committed) event.response.headers.set("cache-control", "private, no-store");
+}

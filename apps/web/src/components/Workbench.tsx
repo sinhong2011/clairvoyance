@@ -22,6 +22,7 @@ import type { Fingerprint } from "../lib/fingerprint";
 import { createFontSettings } from "../lib/font-settings";
 import { describeSettings } from "../lib/fonts";
 import { adoptLocaleFromUrl, LOCALE_NAMES, locale, t } from "../lib/i18n";
+import { takeShortcut } from "../lib/install";
 import { rich } from "../lib/i18n/rich";
 import type { BrowserInfo, Check, ProbeState } from "../lib/probe";
 import { createTerminal, type PromptParts } from "../lib/terminal";
@@ -156,7 +157,13 @@ export function Workbench(props: { connection: Connection | null }) {
     // The browser-only checks start as soon as the page is interactive. The
     // fingerprint is computed quietly for the inspector; the DNS test talks to
     // third parties, so it waits to be asked for.
-    void terminal.run("probe").then(() => computeFingerprint(session));
+    // An app shortcut (?run=speed …) runs once the first checks are done.
+    const shortcut = takeShortcut();
+    if (shortcut && !shortcut.run) terminal.setDraft(shortcut.command);
+    void terminal.run("probe").then(() => {
+      computeFingerprint(session);
+      if (shortcut?.run) void terminal.run(shortcut.command);
+    });
 
     // iOS keeps the layout viewport when the keyboard opens; size the window
     // to the visible part instead, so the input line stays above the keyboard.
