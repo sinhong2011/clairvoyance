@@ -154,6 +154,8 @@ export const ja: Messages = {
     ping: "最寄りのエッジまでの WebSocket 往復：遅延、ジッター、ロス",
     speed: "Cloudflare までのダウンロード、アップロード、遅延と、それで何ができるか",
     reach: "このブラウザから Google、YouTube、ChatGPT などの大手サイトに繋がる？",
+    gping: "世界中のプローブからホスト（または自分）に ping",
+    trace: "別の場所のプローブからトレースルート：各ホップ、ネットワーク、遅延",
     install: "clairvoyance をアプリとしてインストール、またはこの端末での方法を表示",
     tls: "TLS ハンドシェイク：耐量子鍵交換、暗号スイート、フィンガープリント",
     headers: "ヘッダーの順序と、途中でプロキシが追加したもの",
@@ -248,6 +250,33 @@ export const ja: Messages = {
         ["sites", "同じ"],
       ],
       notes: ["普段の閲覧と同じく、各サイトにはあなたの IP が見えます。広告・トラッカーブロッカーがこのブラウザだけで Facebook などをブロックすることがあり、check <host> で見分けられます。"],
+    },
+    gping: {
+      about:
+        "ボランティアが運営する無料のプローブ網 Globalping に、全大陸の約 9 か所からホストへ ping してもらい、各地点の往復時間を速い順に表示します。ホストを省くと自分の IP に ping します：世界の他の場所からどれだけ遠いか、外からの ping が届くかがわかります。",
+      examples: [
+        ["gping", "世界中から自分の IP へ"],
+        ["gping 1.1.1.1", "任意の IP やホスト名"],
+        ["gping example.com from Tokyo, DE", "都市・国・大陸を指定"],
+        ["gping from AS13335", "特定ネットワーク内のプローブから"],
+      ],
+      notes: [
+        "ブラウザが Globalping を直接呼ぶので、Globalping には対象（既定では自分の IP）と、依頼元としての自分の IP が見えます。IP ごとに 1 時間 250 回まで。",
+        "多くの家庭用ルーターは ping を捨てます：応答がなくてもオフラインとは限りません。",
+      ],
+    },
+    trace: {
+      about:
+        "Globalping のプローブ 1 台からホストへ MTR（traceroute と ping の組み合わせ）を実行し、途中のルーターをすべて表示します：名前、ネットワーク（AS）、パケットロス、遅延。ホストを省くと自分の IP までの経路を、ランダムなプローブか指定した場所から調べます。",
+      examples: [
+        ["trace", "自分の IP までの経路"],
+        ["trace 8.8.8.8 from London", "都市・国・ネットワークから"],
+        ["mtr example.com", "trace と同じ"],
+      ],
+      notes: [
+        "* は応答しなかったルーターで、意図的にそう設定されていることが多いです。ロスが終点まで続く場合だけ問題です。",
+        "Globalping には対象（既定では自分の IP）が見えます。IP ごとに 1 時間 250 回まで。",
+      ],
     },
     install: {
       about:
@@ -566,6 +595,39 @@ export const ja: Messages = {
       slow: (names) => `接続が遅い：${names}`,
     },
   },
+  gping: {
+    label: "gping",
+    to: (target, mine) => (mine ? `→ ${target}（あなた）` : `→ ${target}`),
+    probes: (n) => `プローブ ${n} 台`,
+    noReplyShort: "応答なし",
+    rateLimited: (minutes) => `Globalping の 1 時間の上限に達しました：約 ${minutes} 分後に再試行してください`,
+    noProbesThere: (places) => `${places} に Globalping のプローブがありません：都市、国コード、大陸名を試してください`,
+    privateTarget: (target) => `${target} はプライベートまたはローカルのアドレスです：インターネット上のプローブからは届きません`,
+    refused: "Globalping が拒否しました",
+    unreachable: "Globalping に接続できません",
+    invalid: (input) => `IP やホスト名ではありません：${input}`,
+    noTarget: "まだ自分の IP がわかりません：ホストを指定してください（例：gping 1.1.1.1）",
+    remaining: (n) => `Globalping：この IP の今時間の残り ${n} 回`,
+    verdicts: {
+      noProbes: "完了したプローブがありません：少し待って再試行してください",
+      noReply: "どのプローブにも応答がありません：このホストは ping を捨てています（家庭用ルーターに多い）。稼働しているかどうかはわかりません",
+      range: (nearPlace, near, farPlace, far) => `最も近い ${nearPlace} ${near}、最も遠い ${farPlace} ${far}`,
+      loss: (places) => `${places} からパケットロス：途中に混雑した回線があります`,
+      partial: (silent, total) => `${total} 台中 ${silent} 台は応答なし`,
+    },
+  },
+  trace: {
+    label: "trace",
+    from: (place, network) => `${place} から · ${network}`,
+    silent: "* 応答なし",
+    verdicts: {
+      failed: "トレースが完了しませんでした：プローブがオフラインになった可能性があります。再試行してください",
+      reached: (hops, ms) => `${hops} ホップで到達、${ms}`,
+      notReached: (lastHop) => (lastHop ? `対象に到達しませんでした：最後の応答は ${lastHop} ホップ目。そこのファイアウォールが traceroute を捨てている可能性があります` : "どのルーターも応答しませんでした"),
+      networks: (path) => `経由したネットワーク：${path}`,
+      silentHops: "* のホップは応答しませんでした。多くのルーターはそう設定されています：後続のホップでロスがなければ問題ありません",
+    },
+  },
   install: {
     app: "アプリ",
     standalone: "インストール済み、専用ウィンドウで実行中",
@@ -625,6 +687,8 @@ export const ja: Messages = {
     ping: "あなたのエッジの Worker での WebSocket エコー",
     speed: "speed.cloudflare.com（Cloudflare 自身の速度テストのエンドポイント）",
     reach: "このブラウザから各サイトへの小さな no-cors リクエスト",
+    gping: "このブラウザから呼び出す Globalping のプローブ",
+    trace: "Globalping のプローブからの MTR",
     share: "Workers KV、レポートごとに期限切れで消去",
     stack: "構成",
     stackWhat: "AshlarJS + AshlarUI（Solid 2）· サービスバインディングでつないだ 2 つの Worker",

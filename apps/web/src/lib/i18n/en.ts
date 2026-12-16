@@ -166,6 +166,8 @@ export const en = {
     ping: "WebSocket round trips to the nearest edge: latency, jitter, loss",
     speed: "download, upload and latency to Cloudflare, and what they are good for",
     reach: "can this browser reach Google, YouTube, ChatGPT and other big sites?",
+    gping: "ping a host, or you, from probes around the world",
+    trace: "traceroute from a probe somewhere else: every hop, network and delay",
     install: "install clairvoyance as an app, or say how on this device",
     tls: "the TLS handshake: post-quantum key exchange, cipher, fingerprint",
     headers: "header order and anything a proxy added on the way",
@@ -261,6 +263,33 @@ export const en = {
         ["sites", "the same"],
       ],
       notes: ["Each site sees your IP, as with any visit. An ad or tracker blocker can block Facebook and others in this browser only: check <host> tells the two apart."],
+    },
+    gping: {
+      about:
+        "Asks Globalping, a free network of volunteer probes, to ping a host from about nine places on every continent, and shows each place's round trip, fastest first. With no host it pings your own IP: how far you are from the rest of the world, and whether outside pings reach you at all.",
+      examples: [
+        ["gping", "your IP, from around the world"],
+        ["gping 1.1.1.1", "any IP or host name"],
+        ["gping example.com from Tokyo, DE", "from cities, countries, continents"],
+        ["gping from AS13335", "from probes inside one network"],
+      ],
+      notes: [
+        "The browser calls Globalping directly, so it sees the target (your IP by default) and your IP as the asker. It allows 250 probe runs an hour per IP.",
+        "Many home routers drop pings: no reply does not mean offline.",
+      ],
+    },
+    trace: {
+      about:
+        "Runs an MTR (traceroute and ping combined) from one Globalping probe to a host, and lists every router on the way: its name, network (AS), packet loss and delay. With no host it traces the way to your IP, from a random probe or from where you say.",
+      examples: [
+        ["trace", "the way to your IP"],
+        ["trace 8.8.8.8 from London", "from a city, country or network"],
+        ["mtr example.com", "the same as trace"],
+      ],
+      notes: [
+        "* is a router that did not answer, which many do on purpose. Loss only matters if it continues to the end.",
+        "Globalping sees the target, your IP by default. 250 probe runs an hour per IP.",
+      ],
     },
     install: {
       about:
@@ -579,6 +608,41 @@ export const en = {
       slow: (names: string) => `slow to connect: ${names}`,
     },
   },
+  gping: {
+    label: "gping",
+    to: (target: string, mine: boolean) => (mine ? `to ${target} (you)` : `to ${target}`),
+    probes: (n: number) => `${n} probe${n === 1 ? "" : "s"}`,
+    noReplyShort: "no reply",
+    rateLimited: (minutes: number) => `Globalping's hourly limit is used up: try again in about ${minutes} min`,
+    noProbesThere: (places: string) => `no Globalping probes in ${places}: try a city, a country code or a continent`,
+    privateTarget: (target: string) => `${target} is a private or local address: probes out on the internet cannot reach it`,
+    refused: "Globalping refused it",
+    unreachable: "could not reach Globalping",
+    invalid: (input: string) => `not an IP or host name: ${input}`,
+    noTarget: "your IP is not known yet: give a host, e.g. gping 1.1.1.1",
+    remaining: (n: number) => `Globalping: ${n} probe runs left this hour from this IP`,
+    verdicts: {
+      noProbes: "no probe finished: try again in a moment",
+      noReply: "no probe got a reply: the host drops pings (many home routers do), which says nothing about whether it is up",
+      range: (nearPlace: string, near: string, farPlace: string, far: string) =>
+        `closest ${nearPlace} ${near}, farthest ${farPlace} ${far}`,
+      loss: (places: string) => `packets lost from ${places}: a congested link on the way`,
+      partial: (silent: number, total: number) => `${silent} of ${total} probes got no reply`,
+    },
+  },
+  trace: {
+    label: "trace",
+    from: (place: string, network: string) => `from ${place} · ${network}`,
+    silent: "* no answer",
+    verdicts: {
+      failed: "the trace did not finish: the probe may have gone offline, try again",
+      reached: (hops: number, ms: string) => `reached in ${hops} hops, ${ms}`,
+      notReached: (lastHop: number) =>
+        lastHop ? `did not reach the target: the last answer came from hop ${lastHop}. A firewall there may drop traceroute` : "no router answered",
+      networks: (path: string) => `networks crossed: ${path}`,
+      silentHops: "* hops did not answer, as many routers are set to: harmless unless later hops lose packets too",
+    },
+  },
   install: {
     app: "app",
     standalone: "installed, running in its own window",
@@ -638,6 +702,8 @@ export const en = {
     ping: "WebSocket echo in the Worker at your edge",
     speed: "speed.cloudflare.com, the endpoints of Cloudflare's own speed test",
     reach: "tiny no-cors requests from this browser to each site",
+    gping: "Globalping probes, called from this browser",
+    trace: "MTR from a Globalping probe",
     share: "Workers KV, each report expiring on its own",
     stack: "stack",
     stackWhat: "AshlarJS + AshlarUI on Solid 2 · two Workers joined by a service binding",

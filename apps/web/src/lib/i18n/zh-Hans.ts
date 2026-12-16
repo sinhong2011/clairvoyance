@@ -154,6 +154,8 @@ export const zhHans: Messages = {
     ping: "到最近边缘节点的 WebSocket 往返：延迟、抖动、丢包",
     speed: "到 Cloudflare 的下载、上传和延迟，以及够不够用",
     reach: "这个浏览器能打开 Google、YouTube、ChatGPT 这些大网站吗？",
+    gping: "从世界各地的探针 ping 一个主机，或者你自己",
+    trace: "从别处的探针做路由追踪：每一跳、经过的网络和延迟",
     install: "把 clairvoyance 安装成应用，或说明在这台设备上怎么装",
     tls: "TLS 握手：抗量子密钥交换、加密套件、指纹",
     headers: "请求头顺序，以及代理在途中添加的内容",
@@ -248,6 +250,33 @@ export const zhHans: Messages = {
         ["sites", "同上"],
       ],
       notes: ["和平时浏览一样，每个网站都会看到你的 IP。广告或跟踪拦截插件可能只在这个浏览器里屏蔽 Facebook 等网站：用 check <host> 可以区分。"],
+    },
+    gping: {
+      about:
+        "请 Globalping（一个由志愿者提供探针的免费网络）从各大洲约九个地点 ping 一个主机，列出每个地点的往返时间，快的在前。不指定主机就 ping 你自己的 IP：看你离世界其他地方多远，以及外面的 ping 能不能到达你。",
+      examples: [
+        ["gping", "从世界各地 ping 你的 IP"],
+        ["gping 1.1.1.1", "任何 IP 或主机名"],
+        ["gping example.com from Tokyo, DE", "指定城市、国家、洲"],
+        ["gping from AS13335", "从某个网络里的探针"],
+      ],
+      notes: [
+        "浏览器直接调用 Globalping，所以它会看到目标（默认是你的 IP），也会看到发出请求的你的 IP。每个 IP 每小时可以用 250 次探针。",
+        "很多家用路由器会丢弃 ping：没有响应不代表离线。",
+      ],
+    },
+    trace: {
+      about:
+        "从一个 Globalping 探针对主机执行 MTR（traceroute 加 ping），列出路上每一台路由器：名称、所属网络（AS）、丢包和延迟。不指定主机就追踪到你 IP 的路径，从随机探针或你指定的地点出发。",
+      examples: [
+        ["trace", "到你 IP 的路径"],
+        ["trace 8.8.8.8 from London", "从某个城市、国家或网络"],
+        ["mtr example.com", "和 trace 相同"],
+      ],
+      notes: [
+        "* 是没有响应的路由器，很多是有意设置的。只有丢包一直延续到终点才有意义。",
+        "Globalping 会看到目标，默认是你的 IP。每个 IP 每小时 250 次探针。",
+      ],
     },
     install: {
       about:
@@ -563,6 +592,39 @@ export const zhHans: Messages = {
       slow: (names) => `连接很慢：${names}`,
     },
   },
+  gping: {
+    label: "gping",
+    to: (target, mine) => (mine ? `到 ${target}（你）` : `到 ${target}`),
+    probes: (n) => `${n} 个探针`,
+    noReplyShort: "无响应",
+    rateLimited: (minutes) => `Globalping 这小时的额度用完了：大约 ${minutes} 分钟后再试`,
+    noProbesThere: (places) => `${places} 没有 Globalping 探针：试试城市、国家代码或洲名`,
+    privateTarget: (target) => `${target} 是私有或本地地址：互联网上的探针无法访问`,
+    refused: "Globalping 拒绝了这个请求",
+    unreachable: "无法连接 Globalping",
+    invalid: (input) => `不是 IP 或主机名：${input}`,
+    noTarget: "还不知道你的 IP：请指定主机，例如 gping 1.1.1.1",
+    remaining: (n) => `Globalping：这个 IP 这小时还剩 ${n} 次探针`,
+    verdicts: {
+      noProbes: "没有探针完成：稍后再试",
+      noReply: "所有探针都没收到响应：这个主机会丢弃 ping（很多家用路由器都会），不代表它没开",
+      range: (nearPlace, near, farPlace, far) => `最近 ${nearPlace} ${near}，最远 ${farPlace} ${far}`,
+      loss: (places) => `从 ${places} 有丢包：路上有拥塞的线路`,
+      partial: (silent, total) => `${total} 个探针中有 ${silent} 个没收到响应`,
+    },
+  },
+  trace: {
+    label: "trace",
+    from: (place, network) => `从 ${place} · ${network}`,
+    silent: "* 无响应",
+    verdicts: {
+      failed: "追踪没有完成：探针可能离线了，再试一次",
+      reached: (hops, ms) => `经过 ${hops} 跳到达，${ms}`,
+      notReached: (lastHop) => (lastHop ? `没有到达目标：最后的响应来自第 ${lastHop} 跳，那里的防火墙可能屏蔽了 traceroute` : "没有任何路由器响应"),
+      networks: (path) => `经过的网络：${path}`,
+      silentHops: "* 的节点没有响应，很多路由器都这样设置：只要后面的节点没有丢包就无妨",
+    },
+  },
   install: {
     app: "应用",
     standalone: "已安装，在自己的窗口中运行",
@@ -622,6 +684,8 @@ export const zhHans: Messages = {
     ping: "你所在边缘节点的 Worker 中的 WebSocket 回显",
     speed: "speed.cloudflare.com，Cloudflare 自家测速用的接口",
     reach: "从这个浏览器向每个网站发送极小的 no-cors 请求",
+    gping: "Globalping 探针，从这个浏览器调用",
+    trace: "从 Globalping 探针执行的 MTR",
     share: "Workers KV，每份报告各自到期",
     stack: "技术栈",
     stackWhat: "AshlarJS + AshlarUI，基于 Solid 2 · 两个通过服务绑定相连的 Worker",

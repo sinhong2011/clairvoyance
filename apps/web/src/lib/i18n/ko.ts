@@ -154,6 +154,8 @@ export const ko: Messages = {
     ping: "가장 가까운 엣지까지 WebSocket 왕복: 지연, 지터, 손실",
     speed: "Cloudflare까지의 다운로드, 업로드, 지연과 그걸로 할 수 있는 것",
     reach: "이 브라우저에서 Google, YouTube, ChatGPT 같은 큰 사이트에 접속되나요?",
+    gping: "전 세계 프로브에서 호스트(또는 나)에게 ping",
+    trace: "다른 곳의 프로브에서 경로 추적: 모든 홉, 네트워크, 지연",
     install: "clairvoyance를 앱으로 설치하거나, 이 기기에서 설치하는 방법 안내",
     tls: "TLS 핸드셰이크: 양자 내성 키 교환, 암호 스위트, 지문",
     headers: "헤더 순서와 중간에 프록시가 추가한 것",
@@ -248,6 +250,33 @@ export const ko: Messages = {
         ["sites", "같은 명령"],
       ],
       notes: ["평소 방문할 때처럼 각 사이트에 내 IP가 보여요. 광고·추적 차단기가 이 브라우저에서만 Facebook 등을 막을 수 있는데, check <host>로 구별할 수 있어요."],
+    },
+    gping: {
+      about:
+        "자원봉사자가 운영하는 무료 프로브 네트워크 Globalping에 모든 대륙의 약 9곳에서 호스트로 ping을 보내 달라고 요청하고, 각 위치의 왕복 시간을 빠른 순으로 보여 줍니다. 호스트를 생략하면 내 IP로 ping합니다: 세계 다른 곳과 얼마나 먼지, 외부 ping이 나에게 닿는지 알 수 있습니다.",
+      examples: [
+        ["gping", "전 세계에서 내 IP로"],
+        ["gping 1.1.1.1", "아무 IP나 호스트 이름"],
+        ["gping example.com from Tokyo, DE", "도시, 국가, 대륙 지정"],
+        ["gping from AS13335", "특정 네트워크 안의 프로브에서"],
+      ],
+      notes: [
+        "브라우저가 Globalping을 직접 호출하므로 Globalping은 대상(기본값은 내 IP)과 요청한 내 IP를 봅니다. IP당 시간당 250회까지입니다.",
+        "많은 가정용 공유기는 ping을 버립니다: 응답이 없어도 오프라인이라는 뜻은 아닙니다.",
+      ],
+    },
+    trace: {
+      about:
+        "Globalping 프로브 한 대에서 호스트로 MTR(traceroute와 ping을 합친 것)을 실행하고, 경로의 모든 라우터를 보여 줍니다: 이름, 네트워크(AS), 패킷 손실, 지연. 호스트를 생략하면 무작위 프로브나 지정한 곳에서 내 IP까지의 경로를 추적합니다.",
+      examples: [
+        ["trace", "내 IP까지의 경로"],
+        ["trace 8.8.8.8 from London", "도시, 국가, 네트워크에서"],
+        ["mtr example.com", "trace와 같음"],
+      ],
+      notes: [
+        "*는 응답하지 않은 라우터로, 일부러 그렇게 설정된 경우가 많습니다. 손실이 끝까지 이어질 때만 문제입니다.",
+        "Globalping은 대상(기본값은 내 IP)을 봅니다. IP당 시간당 250회.",
+      ],
     },
     install: {
       about:
@@ -565,6 +594,39 @@ export const ko: Messages = {
       slow: (names) => `연결이 느림: ${names}`,
     },
   },
+  gping: {
+    label: "gping",
+    to: (target, mine) => (mine ? `→ ${target} (나)` : `→ ${target}`),
+    probes: (n) => `프로브 ${n}대`,
+    noReplyShort: "응답 없음",
+    rateLimited: (minutes) => `Globalping 시간당 한도를 다 썼습니다: 약 ${minutes}분 후 다시 시도하세요`,
+    noProbesThere: (places) => `${places}에 Globalping 프로브가 없습니다: 도시, 국가 코드, 대륙을 시도해 보세요`,
+    privateTarget: (target) => `${target}은(는) 사설 또는 로컬 주소입니다: 인터넷의 프로브가 닿을 수 없습니다`,
+    refused: "Globalping이 거부했습니다",
+    unreachable: "Globalping에 연결할 수 없습니다",
+    invalid: (input) => `IP나 호스트 이름이 아닙니다: ${input}`,
+    noTarget: "아직 내 IP를 모릅니다: 호스트를 지정하세요(예: gping 1.1.1.1)",
+    remaining: (n) => `Globalping: 이 IP로 이번 시간에 ${n}회 남음`,
+    verdicts: {
+      noProbes: "완료된 프로브가 없습니다: 잠시 후 다시 시도하세요",
+      noReply: "어떤 프로브도 응답을 받지 못했습니다: 이 호스트는 ping을 버립니다(가정용 공유기에 흔함). 켜져 있는지와는 무관합니다",
+      range: (nearPlace, near, farPlace, far) => `가장 가까운 곳 ${nearPlace} ${near}, 가장 먼 곳 ${farPlace} ${far}`,
+      loss: (places) => `${places}에서 패킷 손실: 경로에 혼잡한 구간이 있습니다`,
+      partial: (silent, total) => `프로브 ${total}대 중 ${silent}대는 응답 없음`,
+    },
+  },
+  trace: {
+    label: "trace",
+    from: (place, network) => `${place}에서 · ${network}`,
+    silent: "* 응답 없음",
+    verdicts: {
+      failed: "추적이 끝나지 않았습니다: 프로브가 오프라인이 되었을 수 있습니다. 다시 시도하세요",
+      reached: (hops, ms) => `${hops}홉 만에 도달, ${ms}`,
+      notReached: (lastHop) => (lastHop ? `대상에 도달하지 못했습니다: 마지막 응답은 ${lastHop}번째 홉. 그곳의 방화벽이 traceroute를 버릴 수 있습니다` : "어떤 라우터도 응답하지 않았습니다"),
+      networks: (path) => `거친 네트워크: ${path}`,
+      silentHops: "* 홉은 응답하지 않았습니다. 많은 라우터가 그렇게 설정되어 있습니다: 이후 홉에서 손실이 없으면 괜찮습니다",
+    },
+  },
   install: {
     app: "앱",
     standalone: "설치됨, 전용 창에서 실행 중",
@@ -624,6 +686,8 @@ export const ko: Messages = {
     ping: "내 엣지의 Worker에서 동작하는 WebSocket 에코",
     speed: "speed.cloudflare.com, Cloudflare 자체 속도 테스트의 엔드포인트",
     reach: "이 브라우저에서 각 사이트로 보내는 아주 작은 no-cors 요청",
+    gping: "이 브라우저에서 호출하는 Globalping 프로브",
+    trace: "Globalping 프로브에서 실행한 MTR",
     share: "Workers KV, 리포트마다 따로 만료",
     stack: "구성",
     stackWhat: "AshlarJS + AshlarUI (Solid 2) · 서비스 바인딩으로 연결한 Worker 두 개",

@@ -57,7 +57,7 @@ token template).
 
 ## Terminal commands
 
-`help [command]` · `tour` · `whoami` · `probe` · `whois <ip|asn|domain>` · `check <url>` · `ping [n]` · `speed [quick]` · `reach` · `tls` ·
+`help [command]` · `tour` · `whoami` · `probe` · `whois <ip|asn|domain>` · `check <url>` · `ping [n]` · `speed [quick]` · `reach` · `gping [host] [from <place>]` · `trace [host] [from <place>]` · `tls` ·
 `headers` · `share [1d|7d|30d]` · `unshare [id]` · `country` · `curl` · `copy` · `theme` ·
 `lang [code]` · `privacy` · `webrtc` · `dns` · `fingerprint` · `font` · `install` · `history` · `clear` · `about` — plus ⌘K palette, ↑↓ history, Tab completion, Ctrl+C cancel,
 Ctrl+L clear.
@@ -96,6 +96,12 @@ What the Cloudflare-specific ones read:
   ChatGPT, Claude, GitHub, X, Telegram …, with Baidu and Bilibili as a mainland China
   reference). Any HTTP answer counts as reachable; only a network-level failure is a block.
   Most of the list blocked while the Chinese sites answer reads as the Great Firewall.
+- `gping` / `trace`: not Cloudflare. The browser calls the [Globalping](https://globalping.io)
+  API directly (it allows CORS), so each visitor spends their own allowance of 250 probe runs
+  an hour. `gping` pings from nine probes spread over the continents, `trace` runs an MTR from
+  one; both default to the visitor's own IP, and `from` takes a city, country, continent, ASN or
+  cloud region (`gping 1.1.1.1 from Tokyo, DE`). Results are polled every 500 ms and drawn as
+  they arrive.
 - `share`: stores a trimmed copy of the session (IP, location, probes, findings) for 1, 7 or
   30 days and copies the `/r/:id` link. The delete token stays in this browser's
   `localStorage` (`clairvoyance:reports`); `unshare` uses it.
@@ -168,8 +174,8 @@ domain; without it they use the request's origin.
 
 Below `md` the terminal and the inspector are tabs that each fill the window, and on touch
 screens a key bar sits above the keyboard: Tab, ↑, ↓, ^C, clear, and quick commands
-(`whoami`, `probe`, `privacy`, `dns`, `fingerprint`, `check`, `speed`, `reach`, `ping`, `tls`,
-`help`). Its
+(`whoami`, `probe`, `privacy`, `dns`, `fingerprint`, `check`, `speed`, `reach`, `ping`, `gping`, `trace`,
+`tls`, `help`). Its
 buttons never take focus from the input, so the keyboard stays up. The window follows
 `visualViewport` (iOS keeps the layout viewport when the keyboard opens) and the viewport
 asks Android to resize for the keyboard; safe-area insets keep it clear of the notch and the
@@ -204,5 +210,5 @@ with headless Chrome (it needs `playwright-core`; see the script).
 ## Next (phase 2)
 
 - D1/R2 datasets on the cron in `apps/api` (CAIDA AS orgs and relationships, PeeringDB, IEEE OUI, MaxMind ASN/Country)
-- ASN profile, MAC lookup, bulk lookup, Globalping latency/MTR, censorship check (OONI), service status
+- ASN profile, MAC lookup, bulk lookup, censorship check (OONI), service status
 - Narrow Tailwind's `@source` to the AshlarUI components in use (CSS is 58 kB gzip today)

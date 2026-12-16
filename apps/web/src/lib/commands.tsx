@@ -18,6 +18,7 @@ import type { Detail } from "./i18n/en";
 import { rich } from "./i18n/rich";
 import { runInstall } from "./install-command";
 import { runReach, runSpeed } from "./net-commands";
+import { runGping, runTrace } from "./world-commands";
 import { describeError, probeV4, probeV6, readBrowser, type BrowserInfo, type Check, type ProbeState } from "./probe";
 import type { Command, IO, Task, Tone } from "./terminal";
 import { FAMILIES, swatch, type Family } from "./themes";
@@ -727,6 +728,20 @@ export function createCommands(session: Session): Command[] {
       run: (_args, io) => runReach(io),
     },
     {
+      name: "gping",
+      args: "[host] [from <place>]",
+      summary: () => t().cmd.gping,
+      aliases: ["globalping"],
+      run: (args, io) => runGping(session, args, io),
+    },
+    {
+      name: "trace",
+      args: "[host] [from <place>]",
+      summary: () => t().cmd.trace,
+      aliases: ["mtr", "traceroute"],
+      run: (args, io) => runTrace(session, args, io),
+    },
+    {
       name: "tls",
       summary: () => t().cmd.tls,
       aliases: ["pq"],
@@ -837,6 +852,8 @@ export function createCommands(session: Session): Command[] {
           ["ping", (m) => m.about.ping],
           ["speed", (m) => m.about.speed],
           ["reach", (m) => m.about.reach],
+          ["gping", (m) => m.about.gping],
+          ["trace", (m) => m.about.trace],
           ["share", (m) => m.about.share],
           ["webrtc", (m) => m.about.webrtc],
           ["dns", (m) => m.about.dns],
