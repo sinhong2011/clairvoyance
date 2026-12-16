@@ -283,14 +283,14 @@ export const zhHant: Messages = {
     },
     hackme: {
       about:
-        "以攻擊者視角列出任何網站不用詢問就能默默讀到的情報——硬體、GPU、電池、鏡頭與麥克風數量、預先授權的權限、指紋穩定度與洩漏——最後給出 A 到 F 的隱身評分與強化建議。加上 `ports` 可透過 Shodan InternetDB 查公開 IP 的開放埠與已知漏洞。",
+        "以攻擊者視角列出任何網站不用詢問就能默默讀到的情報——硬體、GPU、電池、鏡頭與麥克風數量、預先授權的權限、指紋穩定度與洩漏——最後給出 A 到 F 的隱身評分與強化建議。加上 ports 可透過 Shodan InternetDB 查公開 IP 的開放埠與已知漏洞。",
       examples: [
         ["hackme", "靜默瀏覽器偵察與隱身評分（A–F）"],
         ["hackme --no-ip", "隱藏 IP，方便截圖分享"],
         ["hackme ports", "透過 Shodan 查自己 IP 的開放埠與 CVE"],
         ["hackme ports 1.1.1.1", "查詢任意公開 IPv4 位址"],
       ],
-      notes: ["不帶參數的 `hackme` 100% 在本機瀏覽器執行，不送出任何資料。", "`hackme ports` 由瀏覽器直接查詢 internetdb.shodan.io（第三方會看到查詢的 IP，不經過我們的 Worker）。"],
+      notes: ["不帶參數的 hackme 100% 在本機瀏覽器執行，不送出任何資料。", "hackme ports 由瀏覽器直接查詢 internetdb.shodan.io（第三方會看到查詢的 IP，不經過我們的 Worker）。"],
     },
     wifi: {
       about:
@@ -892,7 +892,7 @@ export const zhHant: Messages = {
     reach: "從這個瀏覽器對每個網站送出極小的 no-cors 請求",
     gping: "Globalping 探針，從這個瀏覽器呼叫",
     wifi: "從這個瀏覽器直接探測 Cloudflare 測速端點的延遲",
-    hackme: "本機瀏覽器偵察（零網路外送）；`hackme ports` 由瀏覽器直接查詢 Shodan InternetDB",
+    hackme: "本機瀏覽器偵察（零網路外送）；hackme ports 由瀏覽器直接查詢 Shodan InternetDB",
     trace: "從 Globalping 探針執行的 MTR",
     share: "Workers KV，每份報告各自到期",
     stack: "技術",

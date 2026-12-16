@@ -283,14 +283,14 @@ export const ja: Messages = {
     },
     hackme: {
       about:
-        "攻撃者の視点から、サイトを開いただけで許可なく読み取れる情報（端末・GPU・バッテリー・カメラ/マイク数・許可済み権限・指紋の安定性・漏洩）を一覧表示し、ステルス防御を A〜F で評価します。`hackme ports` で Shodan InternetDB から公開 IP の開放ポートと CVE も確認できます。",
+        "攻撃者の視点から、サイトを開いただけで許可なく読み取れる情報（端末・GPU・バッテリー・カメラ/マイク数・許可済み権限・指紋の安定性・漏洩）を一覧表示し、ステルス防御を A〜F で評価します。hackme ports で Shodan InternetDB から公開 IP の開放ポートと CVE も確認できます。",
       examples: [
         ["hackme", "サイレント偵察とステルス評価（A–F）"],
         ["hackme --no-ip", "スクショ用に IP を隠す"],
         ["hackme ports", "Shodan で自分の IP の開放ポートと CVE を確認"],
         ["hackme ports 1.1.1.1", "任意の公開 IPv4 を調査"],
       ],
-      notes: ["通常の `hackme` は 100% ブラウザ内で完結し、外部へ何も送信しません。", "`hackme ports` はブラウザから internetdb.shodan.io へ直接問い合わせます（第三者に照会 IP が見えます。当アプリの Worker は通りません）。"],
+      notes: ["通常の hackme は 100% ブラウザ内で完結し、外部へ何も送信しません。", "hackme ports はブラウザから internetdb.shodan.io へ直接問い合わせます（第三者に照会 IP が見えます。当アプリの Worker は通りません）。"],
     },
     wifi: {
       about:
@@ -895,7 +895,7 @@ export const ja: Messages = {
     reach: "このブラウザから各サイトへの小さな no-cors リクエスト",
     gping: "このブラウザから呼び出す Globalping のプローブ",
     wifi: "このブラウザから Cloudflare の速度測定エンドポイントへ直接遅延を測定",
-    hackme: "ローカルでのブラウザ偵察（送信なし）；`hackme ports` はブラウザから Shodan InternetDB を直接照会",
+    hackme: "ローカルでのブラウザ偵察（送信なし）；hackme ports はブラウザから Shodan InternetDB を直接照会",
     trace: "Globalping のプローブからの MTR",
     share: "Workers KV、レポートごとに期限切れで消去",
     stack: "構成",

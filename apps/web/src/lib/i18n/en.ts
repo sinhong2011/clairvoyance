@@ -296,14 +296,14 @@ export const en = {
     },
     hackme: {
       about:
-        "Shows what any website can silently read about you the moment you visit — hardware, GPU, battery, media devices, pre-granted permissions, fingerprint stability and leaks — then grades your browser stealth A to F with hardening tips. Use `hackme ports` to check passive open ports and CVEs on your public IP via Shodan InternetDB.",
+        "Shows what any website can silently read about you the moment you visit — hardware, GPU, battery, media devices, pre-granted permissions, fingerprint stability and leaks — then grades your browser stealth A to F with hardening tips. Use hackme ports to check passive open ports and CVEs on your public IP via Shodan InternetDB.",
       examples: [
         ["hackme", "silent browser recon and stealth grade (A–F)"],
         ["hackme --no-ip", "hide your IP for a screenshot"],
         ["hackme ports", "check open ports and CVEs on your IP via Shodan"],
         ["hackme ports 1.1.1.1", "check any public IPv4 address"],
       ],
-      notes: ["Plain `hackme` runs 100% in this browser and sends nothing anywhere.", "`hackme ports` queries internetdb.shodan.io directly from your browser (third party sees the queried IP; nothing goes through our Workers)."],
+      notes: ["Plain hackme runs 100% in this browser and sends nothing anywhere.", "hackme ports queries internetdb.shodan.io directly from your browser (third party sees the queried IP; nothing goes through our Workers)."],
     },
     wifi: {
       about:
@@ -910,7 +910,7 @@ export const en = {
     reach: "tiny no-cors requests from this browser to each site",
     gping: "Globalping probes, called from this browser",
     wifi: "latency probes to Cloudflare's speed endpoints, straight from this browser",
-    hackme: "local browser recon (zero network); `hackme ports` calls Shodan InternetDB from this browser",
+    hackme: "local browser recon (zero network); hackme ports calls Shodan InternetDB from this browser",
     trace: "MTR from a Globalping probe",
     share: "Workers KV, each report expiring on its own",
     stack: "stack",

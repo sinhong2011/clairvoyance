@@ -283,14 +283,14 @@ export const ko: Messages = {
     },
     hackme: {
       about:
-        "공격자 시점에서 웹페이지가 묻지 않고 읽을 수 있는 정보(하드웨어, GPU, 배터리, 카메라·마이크 수, 사전 허용 권한, 지문 안정성, 유출)를 보여주고 스텔스 방어를 A~F로 평가합니다. `hackme ports`로 Shodan InternetDB에서 공인 IP의 열린 포트와 CVE도 확인할 수 있습니다.",
+        "공격자 시점에서 웹페이지가 묻지 않고 읽을 수 있는 정보(하드웨어, GPU, 배터리, 카메라·마이크 수, 사전 허용 권한, 지문 안정성, 유출)를 보여주고 스텔스 방어를 A~F로 평가합니다. hackme ports로 Shodan InternetDB에서 공인 IP의 열린 포트와 CVE도 확인할 수 있습니다.",
       examples: [
         ["hackme", "무음 브라우저 정찰 및 스텔스 등급(A–F)"],
         ["hackme --no-ip", "스크린샷용으로 IP 숨기기"],
         ["hackme ports", "Shodan으로 내 IP 열린 포트와 CVE 확인"],
         ["hackme ports 1.1.1.1", "아무 공인 IPv4 주소 조회"],
       ],
-      notes: ["기본 `hackme`는 100% 이 브라우저 안에서 실행되며 어디로도 데이터를 보내지 않습니다.", "`hackme ports`는 브라우저에서 internetdb.shodan.io를 직접 호출합니다(제3자가 조회한 IP를 보며, 우리 Worker는 거치지 않습니다)."],
+      notes: ["기본 hackme는 100% 이 브라우저 안에서 실행되며 어디로도 데이터를 보내지 않습니다.", "hackme ports는 브라우저에서 internetdb.shodan.io를 직접 호출합니다(제3자가 조회한 IP를 보며, 우리 Worker는 거치지 않습니다)."],
     },
     wifi: {
       about:
@@ -894,7 +894,7 @@ export const ko: Messages = {
     reach: "이 브라우저에서 각 사이트로 보내는 아주 작은 no-cors 요청",
     gping: "이 브라우저에서 호출하는 Globalping 프로브",
     wifi: "이 브라우저에서 Cloudflare 속도 측정 엔드포인트까지 지연을 직접 측정",
-    hackme: "로컬 브라우저 정찰(전송 없음); `hackme ports`는 브라우저에서 Shodan InternetDB 직접 조회",
+    hackme: "로컬 브라우저 정찰(전송 없음); hackme ports는 브라우저에서 Shodan InternetDB 직접 조회",
     trace: "Globalping 프로브에서 실행한 MTR",
     share: "Workers KV, 리포트마다 따로 만료",
     stack: "구성",
