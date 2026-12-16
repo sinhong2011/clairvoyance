@@ -1023,5 +1023,6 @@ export const zhHant: Messages = {
     views: "檢視",
     terminal: "終端機",
     quick: "快速指令",
+    cmds: "指令",
   },
 };

@@ -1025,5 +1025,6 @@ export const ko: Messages = {
     views: "보기",
     terminal: "터미널",
     quick: "빠른 명령",
+    cmds: "명령",
   },
 };

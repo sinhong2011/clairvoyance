@@ -1023,5 +1023,6 @@ export const zhHans: Messages = {
     views: "视图",
     terminal: "终端",
     quick: "快捷命令",
+    cmds: "指令",
   },
 };

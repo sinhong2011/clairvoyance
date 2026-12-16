@@ -1026,5 +1026,6 @@ export const ja: Messages = {
     views: "表示",
     terminal: "ターミナル",
     quick: "よく使うコマンド",
+    cmds: "コマンド",
   },
 };

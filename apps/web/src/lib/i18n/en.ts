@@ -1046,6 +1046,7 @@ export const en = {
     views: "View",
     terminal: "Terminal",
     quick: "Quick commands",
+    cmds: "Cmds",
   },
 };
 
